@@ -146,9 +146,9 @@ xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km
 
 ### Deployment (Railway Dev)
 
-- Railway project "brmbrm-db", environment "dev" (EU West). Services: `Postgres` (private only) and the API, built from the root `Dockerfile`, deploying branch `dev` after CI passes ("Wait for CI").
+- Railway project "brmbrm", environment "dev" (EU West). Services: `Postgres` (private only) and the API (`brmbrm`), built from the root `Dockerfile`, deploying branch `dev` after CI passes ("Wait for CI").
 - Variables: `ASPNETCORE_ENVIRONMENT=Dev`, `ConnectionStrings__Default`, `Jwt__SigningKey`, `Database__DemoPassword`, `Stripe__*` (incl. `Stripe__ConnectWebhookSecret`), `Email__*`, `AppleMaps__TeamId/KeyId/PrivateKey`, `Apns__TeamId/KeyId/PrivateKey`.
-- Volume at `/app/wwwroot/uploads` for photos. Domain: https://joyridr-dev.up.railway.app.
+- Volume at `/app/wwwroot/uploads` for photos. Domain: https://brmbrm-dev.up.railway.app. The pre-rename https://joyridr-dev.up.railway.app points at the same service, for TestFlight builds made before the rename; remove it once none are in use.
 - Docker isn't installed on the Mac, so the Dockerfile is only checked by CI and Railway.
 
 ## iOS app
@@ -164,8 +164,8 @@ xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km
 | Configuration | Flags | `BRMBRM_API_URL` | Used by |
 |---|---|---|---|
 | Local | `DEBUG LOCAL` | `http://M2-MacBook-Air.local:5105` (Simulator uses `localhost:5105`) | BrmBrm Local scheme |
-| Dev | `DEBUG` | `https://joyridr-dev.up.railway.app` | BrmBrm Dev scheme (run) |
-| Release | — | `https://joyridr-dev.up.railway.app` | Archives of both schemes (TestFlight) |
+| Dev | `DEBUG` | `https://brmbrm-dev.up.railway.app` | BrmBrm Dev scheme (run) |
+| Release | — | `https://brmbrm-dev.up.railway.app` | Archives of both schemes (TestFlight) |
 
 Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`merchant.org.joyridr`). A `BRMBRM_API_URL` environment variable in the scheme overrides the URL.
 
@@ -196,7 +196,7 @@ Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` pl
 
 The app was called JOYRIDR until December 2026. What changed and what deliberately didn't:
 
-**Renamed:** the app's display name and wordmark, every user-facing string (en/hr), email sender name and texts, Stripe `MerchantDisplayName`, the API title, C# namespaces (`BrmBrm.*`), solution/project/test names (`brmbrm.sln`, `brmbrm/`, `brmbrm.Tests/`, `brmbrm.dll`), the Docker image tag, user-secrets ids (`brmbrm-api`, `brmbrm-api-dev`), the local database name (`brmbrm`), the iOS target/module/scheme names (`brmbrm-ios`, "BrmBrm Local/Dev"), the `brmbrm://` URL scheme, the GitHub repos, the local folders. "JoyRider"/"JoyDriver" in user-facing text became "rider"/"driver".
+**Renamed:** the app's display name and wordmark, every user-facing string (en/hr), email sender name and texts, Stripe `MerchantDisplayName`, the API title, C# namespaces (`BrmBrm.*`), solution/project/test names (`brmbrm.sln`, `brmbrm/`, `brmbrm.Tests/`, `brmbrm.dll`), the Docker image tag, user-secrets ids (`brmbrm-api`, `brmbrm-api-dev`), the local database name (`brmbrm`), the iOS target/module/scheme names (`brmbrm-ios`, "BrmBrm Local/Dev"), the `brmbrm://` URL scheme, the GitHub repos, the Railway project and service (`brmbrm`) and its domain (`brmbrm-dev.up.railway.app`), the local folders. "JoyRider"/"JoyDriver" in user-facing text became "rider"/"driver".
 
 **Kept on purpose** (invisible to users, and changing them breaks something):
 - Bundle id `net.joyridr-ios`: fixed for the App Store Connect record, and it's the APNs topic.

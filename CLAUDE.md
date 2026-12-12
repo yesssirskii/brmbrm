@@ -15,7 +15,7 @@ BrmBrm is an iOS app where riders book time in a driver's sports car.
 
 ## Environments
 - Local: `ASPNETCORE_ENVIRONMENT=Development` on the Mac; iOS "BrmBrm Local" scheme.
-- Dev: Railway project "brmbrm", environment "dev" (EU West), API at https://joyridr-dev.up.railway.app, private Postgres (`railway connect Postgres`). Railway deploys `dev` after CI passes.
+- Dev: Railway project "brmbrm", service "brmbrm", environment "dev" (EU West), API at https://brmbrm-dev.up.railway.app (the old https://joyridr-dev.up.railway.app stays attached for TestFlight builds made before the rename), private Postgres (`railway connect Postgres`). Railway deploys `dev` after CI passes.
 - TestFlight builds are Dev builds: "BrmBrm Dev" scheme from `dev`, talking to Railway Dev. Dev data is real tester data — don't wipe or reseed it.
 - Secrets live in Railway variables or `dotnet user-secrets` (ids `brmbrm-api` for Local, `brmbrm-api-dev` for the Dev profile), never in code.
 - Docker isn't installed on the Mac; the Dockerfile is verified by CI and Railway only.
