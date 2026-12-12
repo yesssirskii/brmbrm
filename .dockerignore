@@ -6,8 +6,8 @@
 **/*.user
 .git/
 .github/
-joyridr.Tests/
+brmbrm.Tests/
 
 # Local uploads and the Local environment's settings (with its dev-only signing key) stay on your Mac.
-joyridr/wwwroot/uploads/
-joyridr/appsettings.Development.json
+brmbrm/wwwroot/uploads/
+brmbrm/appsettings.Development.json

@@ -17,9 +17,9 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: 10.0.x
-      - run: dotnet restore joyridr.sln
-      - run: dotnet build joyridr.sln --no-restore -c Release
-      - run: dotnet test joyridr.sln --no-build -c Release
+      - run: dotnet restore brmbrm.sln
+      - run: dotnet build brmbrm.sln --no-restore -c Release
+      - run: dotnet test brmbrm.sln --no-build -c Release
 
   docker:
     name: Docker image
@@ -27,4 +27,4 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       # Same image Railway builds; catches a broken Dockerfile before it reaches Railway.
-      - run: docker build -t joyridr-api .
+      - run: docker build -t brmbrm-api .
