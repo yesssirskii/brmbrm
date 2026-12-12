@@ -1,13 +1,13 @@
 # Technical documentation
 
-How to run, configure, test, deploy and change JOYRIDR. The big picture is in [architecture.md](architecture.md); product behaviour is in [functional.md](functional.md).
+How to run, configure, test, deploy and change BrmBrm. The big picture is in [architecture.md](architecture.md); product behaviour is in [functional.md](functional.md).
 
 ## Repositories
 
 | Repo | What | Stack |
 |---|---|---|
-| [yesssirskii/joyridr](https://github.com/yesssirskii/joyridr) | Backend API | .NET 10, ASP.NET Core controllers, EF Core 10, PostgreSQL, Stripe.net, JWT |
-| [yesssirskii/joyridr-ios](https://github.com/yesssirskii/joyridr-ios) | iPhone app | SwiftUI, iOS 26+, Observation, MapKit/CoreLocation, Stripe PaymentSheet (SPM) |
+| [yesssirskii/brmbrm](https://github.com/yesssirskii/brmbrm) | Backend API | .NET 10, ASP.NET Core controllers, EF Core 10, PostgreSQL, Stripe.net, JWT |
+| [yesssirskii/brmbrm-ios](https://github.com/yesssirskii/brmbrm-ios) | iPhone app | SwiftUI, iOS 26+, Observation, MapKit/CoreLocation, Stripe PaymentSheet (SPM) |
 
 Both are public: secrets never go in git. Branches: `main` (future production) ← `dev` (Railway Dev, TestFlight) ← `feature/*`.
 
@@ -20,7 +20,7 @@ You need the .NET 10 SDK and PostgreSQL (Homebrew is fine).
 ```bash
 brew services start postgresql@18
 createuser -s postgres          # once: the connection string uses the "postgres" role
-dotnet run --project joyridr
+dotnet run --project brmbrm
 ```
 
 In Development the API creates the database, applies migrations and seeds demo data. It listens on `http://*:5105` so a real iPhone on the same Wi-Fi can reach it at `http://<your-mac>.local:5105`.
@@ -33,7 +33,7 @@ Demo accounts (password `Password123!` locally; on Dev it's the Railway secret `
 ### Project layout
 
 ```
-joyridr/
+brmbrm/
 ├── Controllers/   HTTP layer, one service call per action
 ├── Services/      Business logic; throws ApiException
 ├── Interfaces/    IPaymentProvider, IPushSender, IEmailSender, IFileStorage
@@ -42,11 +42,11 @@ joyridr/
 ├── Data/          AppDbContext, Configurations/, Migrations/, DevSeeder
 ├── Common/        Options classes, ApiException, Geo, helpers
 └── Program.cs     DI, auth, JSON, OpenAPI, which implementation to use
-joyridr.Tests/     xUnit unit tests
+brmbrm.Tests/     xUnit unit tests
 docs/              This documentation
 ```
 
-Inside Controllers, Services, Interfaces, DTOs and Models, files are grouped per feature (Auth, User, Driver, Car, Schedule, Ride, Payment, Chat, Notification, Moderation, Admin, Storage, Email, Health). Namespaces stay flat (`Joyridr.Services`, ...).
+Inside Controllers, Services, Interfaces, DTOs and Models, files are grouped per feature (Auth, User, Driver, Car, Schedule, Ride, Payment, Chat, Notification, Moderation, Admin, Storage, Email, Health). Namespaces stay flat (`BrmBrm.Services`, ...).
 
 ### Configuration
 
@@ -66,7 +66,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
 | `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |
 
-User-secrets ids: `joyridr-api` (Local), `joyridr-api-dev` (the Dev launch profile on the Mac, which talks to the Railway database through `railway connect Postgres --tunnel-only`).
+User-secrets ids: `brmbrm-api` (Local), `brmbrm-api-dev` (the Dev launch profile on the Mac, which talks to the Railway database through `railway connect Postgres --tunnel-only`).
 
 ### Database and migrations
 
@@ -74,8 +74,8 @@ User-secrets ids: `joyridr-api` (Local), `joyridr-api-dev` (the Dev launch profi
 - `ex_rides_driver_no_overlap` (hand-written in `AddRideOverlapConstraint`) prevents overlapping active rides per driver. If `Ride.BlockingStatuses` changes, update that SQL too.
 
 ```bash
-dotnet ef migrations add AddSomething --project joyridr -o Data/Migrations
-dotnet ef database update --project joyridr     # or just run the app in Development
+dotnet ef migrations add AddSomething --project brmbrm -o Data/Migrations
+dotnet ef database update --project brmbrm     # or just run the app in Development
 ```
 
 ### API map
@@ -87,7 +87,7 @@ All endpoints except `/api/auth/*` and `/health` need `Authorization: Bearer <ac
 | Auth | `POST /api/auth/register` · `login` · `refresh` · `forgot-password` · `reset-password` · `logout` |
 | Me | `GET/PUT /api/me` · `PUT /api/me/rider-profile` · `POST /api/me/avatar` · `POST /api/me/delete` |
 | Drivers | `GET/PUT /api/drivers/me` · `GET /api/drivers/me/cars` · `GET /api/drivers/{id}` |
-| Payouts | `GET /api/drivers/me/payouts` · `POST …/onboarding-link` · `POST …/dashboard-link` · `GET /api/payouts/stripe/return` and `/refresh` (redirect to `joyridr://payouts`) |
+| Payouts | `GET /api/drivers/me/payouts` · `POST …/onboarding-link` · `POST …/dashboard-link` · `GET /api/payouts/stripe/return` and `/refresh` (redirect to `brmbrm://payouts`) |
 | Schedule | `GET/PUT /api/drivers/me/schedule` · `GET/POST/DELETE /api/drivers/me/time-off` · `GET /api/drivers/{id}/schedule` · `GET /api/cars/{id}/slots?date=&durationMinutes=&type=joyride|destination` |
 | Cars | `GET /api/cars/nearby` · `GET /api/cars/{id}` · `POST/PUT/DELETE /api/cars` · `POST/DELETE /api/cars/{id}/photos` |
 | Rides | `POST /api/rides/quote` · `POST /api/rides` · `GET /api/rides?view=` · `GET /api/rides/{id}` · `GET …/payment-sheet` · `POST …/payment/sync` · `POST …/confirm` · `decline` · `cancel` · `start` · `complete` · `PUT …/meeting-point` · `POST …/reviews` |
@@ -109,9 +109,9 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 
 ### Driver payouts (Stripe Connect)
 
-- **Model**: Connect Express accounts, *separate charges and transfers*. The rider's money lands in JOYRIDR's balance; the driver's share is moved with a Transfer.
+- **Model**: Connect Express accounts, *separate charges and transfers*. The rider's money lands in BrmBrm's balance; the driver's share is moved with a Transfer.
 - **Split**: when a payment is created, `RidePricing.Split` stores `PlatformFeeAmount` (15%, rounded to cents) and `DriverAmount` (the rest) on `Payment`, so fee + share always equals the price.
-- **Onboarding**: `POST /api/drivers/me/payouts/onboarding-link` creates the Express account (country `MerchantCountryCode`, `card_payments` + `transfers`) if needed and returns a hosted AccountLink. Its return/refresh URLs are API endpoints that redirect to `joyridr://payouts`, so the app's `ASWebAuthenticationSession` closes itself. `account.updated` on the Connect webhook (signed with `Stripe__ConnectWebhookSecret`) sets `JoyDriverProfile.PayoutsEnabled`; the status is also refreshed whenever the driver opens Payouts.
+- **Onboarding**: `POST /api/drivers/me/payouts/onboarding-link` creates the Express account (country `MerchantCountryCode`, `card_payments` + `transfers`) if needed and returns a hosted AccountLink. Its return/refresh URLs are API endpoints that redirect to `brmbrm://payouts`, so the app's `ASWebAuthenticationSession` closes itself. `account.updated` on the Connect webhook (signed with `Stripe__ConnectWebhookSecret`) sets `DriverProfile.PayoutsEnabled`; the status is also refreshed whenever the driver opens Payouts.
 - **When**: `Payment.TransferDueAt` = completion + `TransferDelayMinutes`, or the booked end for a late rider cancellation. Refunded payments never get one.
 - **Worker**: `PayoutService.ProcessDueTransfersAsync` (every minute, from `RideExpiryWorker`) transfers due, captured, untransferred payments to drivers with `PayoutsEnabled` (`source_transaction` = the charge, idempotency key `ride-{id}-transfer`), then notifies `PayoutSent`. A failure stores `TransferFailureReason` and retries an hour later. Drivers without payouts get one `PayoutSetupNeeded` reminder per waiting period; their payouts go out once setup is done. Booking isn't blocked for drivers without payouts.
 - **Not automated**: reversing a transfer after a dispute; do it in the Stripe dashboard.
@@ -142,11 +142,11 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 dotnet test
 ```
 
-xUnit unit tests (`joyridr.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status and the APNs sender (hosts, headers, payload, rejected tokens). GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
+xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status and the APNs sender (hosts, headers, payload, rejected tokens). GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
 
 ### Deployment (Railway Dev)
 
-- Railway project "joyridr-db", environment "dev" (EU West). Services: `Postgres` (private only) and the API, built from the root `Dockerfile`, deploying branch `dev` after CI passes ("Wait for CI").
+- Railway project "brmbrm-db", environment "dev" (EU West). Services: `Postgres` (private only) and the API, built from the root `Dockerfile`, deploying branch `dev` after CI passes ("Wait for CI").
 - Variables: `ASPNETCORE_ENVIRONMENT=Dev`, `ConnectionStrings__Default`, `Jwt__SigningKey`, `Database__DemoPassword`, `Stripe__*` (incl. `Stripe__ConnectWebhookSecret`), `Email__*`, `AppleMaps__TeamId/KeyId/PrivateKey`, `Apns__TeamId/KeyId/PrivateKey`.
 - Volume at `/app/wwwroot/uploads` for photos. Domain: https://joyridr-dev.up.railway.app.
 - Docker isn't installed on the Mac, so the Dockerfile is only checked by CI and Railway.
@@ -156,23 +156,23 @@ xUnit unit tests (`joyridr.Tests`) cover scheduling, geo, pricing (hourly, per k
 ### Running
 
 1. Start the backend locally.
-2. Open `joyridr-ios.xcodeproj`, choose the **JOYRIDR Local** scheme and run on a Simulator. Set a location near the demo cars (Features › Location › Custom Location… `45.8131, 15.9775`).
+2. Open `brmbrm-ios.xcodeproj`, choose the **BrmBrm Local** scheme and run on a Simulator. Set a location near the demo cars (Features › Location › Custom Location… `45.8131, 15.9775`).
 3. Log in with a demo account.
 
 ### Build configurations and schemes
 
-| Configuration | Flags | `JOYRIDR_API_URL` | Used by |
+| Configuration | Flags | `BRMBRM_API_URL` | Used by |
 |---|---|---|---|
-| Local | `DEBUG LOCAL` | `http://M2-MacBook-Air.local:5105` (Simulator uses `localhost:5105`) | JOYRIDR Local scheme |
-| Dev | `DEBUG` | `https://joyridr-dev.up.railway.app` | JOYRIDR Dev scheme (run) |
+| Local | `DEBUG LOCAL` | `http://M2-MacBook-Air.local:5105` (Simulator uses `localhost:5105`) | BrmBrm Local scheme |
+| Dev | `DEBUG` | `https://joyridr-dev.up.railway.app` | BrmBrm Dev scheme (run) |
 | Release | — | `https://joyridr-dev.up.railway.app` | Archives of both schemes (TestFlight) |
 
-Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`merchant.org.joyridr`). A `JOYRIDR_API_URL` environment variable in the scheme overrides the URL.
+Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`merchant.org.joyridr`). A `BRMBRM_API_URL` environment variable in the scheme overrides the URL.
 
 ### Layout
 
 ```
-joyridr-ios/
+brmbrm-ios/
 ├── App/            Entry point, AppDelegate (push token and taps), RootView (auth vs rider vs driver)
 ├── Core/           Networking (APIClient), Auth (TokenStore, SessionStore), Push (PushService, PushRouter), Location, Localization, Images, AppConfig
 ├── Models/         Codable mirrors of the API's JSON
@@ -190,21 +190,21 @@ Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` pl
 
 ### Tests
 
-`joyridr-iosTests` (Swift Testing) and `joyridr-iosUITests`. Run them from Xcode or `xcodebuild test -scheme "JOYRIDR Local" -destination 'platform=iOS Simulator,name=iPhone 17'`.
+`brmbrm-iosTests` (Swift Testing) and `brmbrm-iosUITests`. Run them from Xcode or `xcodebuild test -scheme "BrmBrm Local" -destination 'platform=iOS Simulator,name=iPhone 17'`.
 
-## Renaming the app
+## The rename from JOYRIDR to BrmBrm
 
-The app will be renamed to "BrmBrm", on `feature/rename-brmbrm`. Nothing has been renamed yet.
+The app was called JOYRIDR until December 2026. What changed and what deliberately didn't:
 
-**Check first:** the name is free on the App Store (names are unique), the trademark is clear, a domain is available.
+**Renamed:** the app's display name and wordmark, every user-facing string (en/hr), email sender name and texts, Stripe `MerchantDisplayName`, the API title, C# namespaces (`BrmBrm.*`), solution/project/test names (`brmbrm.sln`, `brmbrm/`, `brmbrm.Tests/`, `brmbrm.dll`), the Docker image tag, user-secrets ids (`brmbrm-api`, `brmbrm-api-dev`), the local database name (`brmbrm`), the iOS target/module/scheme names (`brmbrm-ios`, "BrmBrm Local/Dev"), the `brmbrm://` URL scheme, the GitHub repos, the local folders. "JoyRider"/"JoyDriver" in user-facing text became "rider"/"driver".
 
-**Easy (user-facing):** display name and wordmark (`CFBundleDisplayName`, `RootView`, `AuthFlowView`, `Components`), the en/hr JSON strings, Stripe `MerchantDisplayName`, the email sender name and reset-email text, the API title, the App Store Connect app name, the legal pages.
+**Kept on purpose** (invisible to users, and changing them breaks something):
+- Bundle id `net.joyridr-ios`: fixed for the App Store Connect record, and it's the APNs topic.
+- Apple Pay merchant `merchant.org.joyridr`: a new one needs a new Stripe certificate.
+- Keychain service `com.joyridr.auth`: changing it signs everyone out.
+- JWT issuer `joyridr` / audience `joyridr-ios`: changing them invalidates every token.
+- Role values `JoyRider` / `JoyDriver` in the API and database, and the `joy_riders` / `joy_drivers` tables: installed builds and stored data use them.
+- Demo accounts `@joyridr.dev`: existing databases already have them.
 
-**Moderate:**
-- GitHub: `gh repo rename` for both repos (GitHub redirects the old URLs), then `git remote set-url origin …` locally and re-check Railway's repo connection.
-- Local folders (`JOYRIDR/`, `joyridr/`, `joyridr-ios/`); Claude's project memory is keyed to the folder path and moves with it.
-- Backend code: `Joyridr` namespaces (~110 files and the strings in EF migration designer files), csproj/sln names, `Dockerfile` (`joyridr.dll`), the CI image tag, user-secrets ids (copy the secrets over).
-- iOS code: target, module, folder and scheme names in `project.pbxproj`, `JoyridrApp`, the `JOYRIDR_API_URL` setting, the `joyridr://` URL scheme.
-- Infrastructure: Railway project/service names and a new `*.up.railway.app` domain (keep the old one until no TestFlight build uses it), a new domain in Cloudflare, Resend domain verification, the support@/privacy@ mailboxes, URLs in the privacy policy and terms, demo emails `@joyridr.dev`.
+**Still to do once the new domain is bought** (`joyridr.org` is used until then): Cloudflare DNS, Resend domain verification and the `Email__From` address, the support@/privacy@ mailboxes, the website and legal pages, the privacy/terms URLs in the app, App Store Connect name and URLs.
 
-**Keep (invisible to users, costly to change):** bundle id `net.joyridr-ios` (fixed for the App Store Connect record, and the APNs topic), Apple Pay merchant `merchant.org.joyridr` (a new one needs a new Stripe certificate), Keychain service `com.joyridr.auth` (changing it signs everyone out), JWT issuer/audience (changing them invalidates tokens), the database name.

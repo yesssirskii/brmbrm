@@ -1,9 +1,9 @@
-# JOYRIDR — instructions for Claude
+# BrmBrm — instructions for Claude
 
 ## What this is
-JOYRIDR is an iOS app where riders book time in a driver's sports car.
-- `joyridr/` (this repo) — backend: ASP.NET Core (.NET 10) Web API, EF Core + Postgres, Stripe. GitHub: yesssirskii/joyridr
-- `joyridr-ios/` (sibling folder) — SwiftUI iPhone app (iOS 26+), Stripe PaymentSheet. GitHub: yesssirskii/joyridr-ios. Its `CLAUDE.md` imports this file.
+BrmBrm is an iOS app where riders book time in a driver's sports car.
+- `brmbrm/` (this repo) — backend: ASP.NET Core (.NET 10) Web API, EF Core + Postgres, Stripe. GitHub: yesssirskii/brmbrm
+- `brmbrm-ios/` (sibling folder) — SwiftUI iPhone app (iOS 26+), Stripe PaymentSheet. GitHub: yesssirskii/brmbrm-ios. Its `CLAUDE.md` imports this file.
 - Docs: [`docs/functional.md`](docs/functional.md) (what the product does), [`docs/technical.md`](docs/technical.md) (how to run, configure and change it), [`docs/architecture.md`](docs/architecture.md) (how the pieces fit). Update them in the same PR as any change in behaviour.
 
 ## Git and GitHub
@@ -14,26 +14,28 @@ JOYRIDR is an iOS app where riders book time in a driver's sports car.
 - Leave the user's untracked files alone unless asked.
 
 ## Environments
-- Local: `ASPNETCORE_ENVIRONMENT=Development` on the Mac; iOS "JOYRIDR Local" scheme.
-- Dev: Railway project "joyridr-db", environment "dev" (EU West), API at https://joyridr-dev.up.railway.app, private Postgres (`railway connect Postgres`). Railway deploys `dev` after CI passes.
-- TestFlight builds are Dev builds: "JOYRIDR Dev" scheme from `dev`, talking to Railway Dev. Dev data is real tester data — don't wipe or reseed it.
-- Secrets live in Railway variables or `dotnet user-secrets` (ids `joyridr-api` for Local, `joyridr-api-dev` for the Dev profile), never in code.
+- Local: `ASPNETCORE_ENVIRONMENT=Development` on the Mac; iOS "BrmBrm Local" scheme.
+- Dev: Railway project "brmbrm", environment "dev" (EU West), API at https://joyridr-dev.up.railway.app, private Postgres (`railway connect Postgres`). Railway deploys `dev` after CI passes.
+- TestFlight builds are Dev builds: "BrmBrm Dev" scheme from `dev`, talking to Railway Dev. Dev data is real tester data — don't wipe or reseed it.
+- Secrets live in Railway variables or `dotnet user-secrets` (ids `brmbrm-api` for Local, `brmbrm-api-dev` for the Dev profile), never in code.
 - Docker isn't installed on the Mac; the Dockerfile is verified by CI and Railway only.
 - No production environment yet; it comes later on `main`.
 
 ## Code conventions
 - iOS localization: Angular-style `Localization/en.json` and `hr.json`, looked up with `t("key")`. Not Apple String Catalogs. Every user-facing string goes in both files.
 - Backend: Controllers → Services → AppDbContext; DTO records out; options classes in `Common/`; outside services behind an interface in `Interfaces/` with a Fake/Logging fallback when unconfigured (chosen in `Program.cs`); an EF migration for every schema change.
-- Feature folders only organize files; namespaces stay flat (`Joyridr.Services`, `Joyridr.DTOs`, ...).
+- Feature folders only organize files; namespaces stay flat (`BrmBrm.Services`, `BrmBrm.DTOs`, ...).
 - Run `dotnet test` (backend) and build/test the iOS app in the Simulator before opening a PR.
 
 ## Product rules
 - Ride types: **Joyride** (car €/h × duration) and **Destination ride** (car €/km × Apple Maps driving distance pickup → destination, computed by the backend; length = travel time rounded up to 30 min). The rider sees the full price before requesting.
 - Payment: card / Apple Pay authorized at booking, captured when the driver confirms.
 - Cancellation: a rider gets a full refund until 12h before the start. Later: no refund, and the money is split as for a completed ride. A driver cancelling always means a full refund. The rule is shown before the rider requests.
-- Payouts: Stripe Connect Express, separate charges and transfers. JOYRIDR keeps 15%; the driver's share is transferred 15 min after the ride completes.
+- Payouts: Stripe Connect Express, separate charges and transfers. BrmBrm keeps 15%; the driver's share is transferred 15 min after the ride completes.
 - Apple Pay is in Stripe test mode only (merchant `merchant.org.joyridr`); live Stripe needs its own Apple Pay certificate.
 - Domain: joyridr.org (website, legal pages, email sender).
 
 ## Naming
-- The app will be renamed to "BrmBrm" (branch `feature/rename-brmbrm`, outline in `docs/technical.md`). Don't rename anything until the user says to start.
+- The app is **BrmBrm** (renamed from JOYRIDR in December 2026). Use "BrmBrm" in text and "BRMBRM" for the wordmark.
+- Some identifiers deliberately keep the old name (bundle id, Apple Pay merchant, keychain service, JWT issuer/audience, `JoyRider`/`JoyDriver` role values, `joy_*` tables, `@joyridr.dev` demo accounts); see "The rename from JOYRIDR to BrmBrm" in `docs/technical.md`. Don't rename those.
+- The domain is still `joyridr.org` until the new one (brmbrmapp.com or brmbrm.io) is bought.

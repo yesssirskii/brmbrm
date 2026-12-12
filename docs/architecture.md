@@ -1,16 +1,16 @@
 # Architecture
 
-How the parts of JOYRIDR fit together. For what the product does see [functional.md](functional.md); for running and changing it see [technical.md](technical.md).
+How the parts of BrmBrm fit together. For what the product does see [functional.md](functional.md); for running and changing it see [technical.md](technical.md).
 
 ## System overview
 
 ```mermaid
 flowchart LR
     subgraph iPhone
-        App["JOYRIDR iOS app<br/>SwiftUI"]
+        App["BrmBrm iOS app<br/>SwiftUI"]
     end
     subgraph Railway["Railway (EU West)"]
-        API["JOYRIDR API<br/>ASP.NET Core .NET 10"]
+        API["BrmBrm API<br/>ASP.NET Core .NET 10"]
         DB[("PostgreSQL")]
         Vol[["Volume<br/>/app/wwwroot/uploads"]]
     end
@@ -118,7 +118,7 @@ flowchart TB
 - `RootView` switches between the auth flow, the rider app and the driver app based on `SessionStore`.
 - Each screen has an `@Observable` model that calls a service; views re-render from model state.
 - Strings come from `Localization/en.json` and `hr.json` through `t("key")`.
-- Build configurations Local, Dev and Release set `JOYRIDR_API_URL`; TestFlight builds are archived from the Dev scheme.
+- Build configurations Local, Dev and Release set `BRMBRM_API_URL`; TestFlight builds are archived from the Dev scheme.
 
 ## Environments and delivery
 
@@ -135,8 +135,8 @@ flowchart LR
 |---|---|---|
 | Backend | `dotnet run` on the Mac (`Development`) | Railway, Dockerfile, `ASPNETCORE_ENVIRONMENT=Dev` |
 | Database | Homebrew Postgres | Railway Postgres (private network) |
-| Secrets | `dotnet user-secrets` (`joyridr-api`) | Railway variables |
-| iOS | "JOYRIDR Local" scheme | "JOYRIDR Dev" scheme, TestFlight |
+| Secrets | `dotnet user-secrets` (`brmbrm-api`) | Railway variables |
+| iOS | "BrmBrm Local" scheme | "BrmBrm Dev" scheme, TestFlight |
 | Payments / email | Fake unless keys set | Stripe test mode (+ Connect), Resend |
 | Routing | Fake (straight line) unless an Apple Maps key is set | Apple Maps Server API once `AppleMaps__*` is set |
 | Push | Logged unless an APNs key is set (Xcode builds use the sandbox) | APNs once `Apns__*` is set (TestFlight builds use production) |

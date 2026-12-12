@@ -1,17 +1,17 @@
 # Functional documentation
 
-What JOYRIDR does, from the point of view of the people using it. For how it is built see [architecture.md](architecture.md) and [technical.md](technical.md).
+What BrmBrm does, from the point of view of the people using it. For how it is built see [architecture.md](architecture.md) and [technical.md](technical.md).
 
 ## The idea
 
-JOYRIDR is like Uber or Bolt, except that the rider books a **joyride**: time in someone's sports car or supercar. Drivers list their cars, riders find cars near them, book a time slot, pay in the app and meet the driver.
+BrmBrm is like Uber or Bolt, except that the rider books a **joyride**: time in someone's sports car or supercar. Drivers list their cars, riders find cars near them, book a time slot, pay in the app and meet the driver.
 
 ## Roles
 
 | Role | Can |
 |---|---|
-| **JoyRider** (rider) | Browse cars nearby, book rides, pay, chat with drivers, cancel, review the ride. |
-| **JoyDriver** (driver) | List cars (each needs admin approval), set a weekly schedule and time off, set a base location and service radius, confirm or decline requests, start and complete rides, chat with riders, review riders. |
+| **Rider** (`JoyRider` in the API) | Browse cars nearby, book rides, pay, chat with drivers, cancel, review the ride. |
+| **Driver** (`JoyDriver` in the API) | List cars (each needs admin approval), set a weekly schedule and time off, set a base location and service radius, confirm or decline requests, start and complete rides, chat with riders, review riders. |
 | **Admin** | Approve or reject cars, verify drivers, see all rides and cars, handle reports, ban users. |
 
 A user picks rider or driver when signing up. Admins are set up by the team.
@@ -70,17 +70,17 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 ## Cancellation and refunds
 
 - Rider cancels a **requested** ride: the hold is released, nothing is charged.
-- Rider cancels a **confirmed** ride at least **12 hours** before the start: full refund. Later: no refund (the driver kept that time free), and the money is split between the driver and JOYRIDR as for a completed ride.
+- Rider cancels a **confirmed** ride at least **12 hours** before the start: full refund. Later: no refund (the driver kept that time free), and the money is split between the driver and BrmBrm as for a completed ride.
 - Driver cancels: always a full refund.
 - The rule is shown before the rider requests a ride, on the ride's payment section, and again before the rider confirms a cancellation.
 
 ## Payouts
 
-- JOYRIDR keeps a **15% commission** of every charged ride. Stripe's card fee comes out of JOYRIDR's part. The driver gets the rest.
+- BrmBrm keeps a **15% commission** of every charged ride. Stripe's card fee comes out of BrmBrm's part. The driver gets the rest.
 - The driver's share is sent to their Stripe payout account **15 minutes after the ride is completed**. For a late rider cancellation (no refund), it's sent when the ride would have ended. Stripe then pays it to the driver's bank on its normal schedule.
 - Refunded rides have no payout.
 - If the driver hasn't finished payout setup yet, the payout waits and the driver is reminded; it's sent once setup is done.
-- Drivers see each ride's price, JOYRIDR fee, their share and the payout status in the ride details, and a list of payouts with totals in Profile › Payouts (with a link to their Stripe dashboard).
+- Drivers see each ride's price, BrmBrm fee, their share and the payout status in the ride details, and a list of payouts with totals in Profile › Payouts (with a link to their Stripe dashboard).
 
 ## After the ride
 

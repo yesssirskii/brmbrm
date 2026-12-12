@@ -4,10 +4,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 # Restore on its own first, so Docker reuses the downloaded packages until the .csproj changes.
-COPY joyridr/joyridr.csproj joyridr/
-RUN dotnet restore joyridr/joyridr.csproj
-COPY joyridr/ joyridr/
-RUN dotnet publish joyridr/joyridr.csproj -c Release -o /app --no-restore
+COPY brmbrm/brmbrm.csproj brmbrm/
+RUN dotnet restore brmbrm/brmbrm.csproj
+COPY brmbrm/ brmbrm/
+RUN dotnet publish brmbrm/brmbrm.csproj -c Release -o /app --no-restore
 
 # ---- Run ----
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
@@ -24,4 +24,4 @@ ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
 ENV ASPNETCORE_HTTPS_PORT=443
 
 # Railway picks the port and passes it in PORT; 8080 when run anywhere else.
-ENTRYPOINT ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-8080} exec dotnet joyridr.dll"]
+ENTRYPOINT ["sh", "-c", "ASPNETCORE_HTTP_PORTS=${PORT:-8080} exec dotnet brmbrm.dll"]
