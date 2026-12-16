@@ -11,7 +11,7 @@ using Microsoft.Extensions.Options;
 namespace BrmBrm.Services;
 
 /// <summary>
-/// Paying drivers (Stripe Connect Express, separate charges and transfers):
+/// Paying drivers (Stripe Connect recipient accounts with the Express dashboard, separate charges and transfers):
 /// <list type="number">
 /// <item>The driver sets up a payout account once, on Stripe's hosted onboarding (identity and bank account).</item>
 /// <item>The rider's payment is captured into BrmBrm's balance when the driver confirms, as before.</item>
