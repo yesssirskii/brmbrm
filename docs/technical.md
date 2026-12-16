@@ -92,7 +92,7 @@ All endpoints except `/api/auth/*` and `/health` need `Authorization: Bearer <ac
 | Cars | `GET /api/cars/nearby` · `GET /api/cars/{id}` · `POST/PUT/DELETE /api/cars` · `POST/DELETE /api/cars/{id}/photos` |
 | Rides | `POST /api/rides/quote` · `POST /api/rides` · `GET /api/rides?view=` · `GET /api/rides/{id}` · `GET …/payment-sheet` · `POST …/payment/sync` · `POST …/confirm` · `decline` · `cancel` · `start` · `complete` · `PUT …/meeting-point` · `POST …/reviews` |
 | Chat | `GET/POST /api/conversations` · `GET …/unread-count` · `GET …/{id}` · `GET/POST …/{id}/messages` · `POST …/{id}/read` |
-| Notifications | `GET /api/notifications` · `GET …/unread-count` · `POST …/{id}/read` · `POST …/read-all` · `POST/DELETE /api/devices` |
+| Notifications | `GET /api/notifications` · `GET …/unread-count` · `POST …/{id}/read` · `POST …/read-all` · `DELETE /api/notifications` (clear the inbox) · `POST/DELETE /api/devices` |
 | Moderation | `GET/POST/DELETE /api/blocks` · `POST /api/reports` |
 | Admin | `GET /api/admin/cars` · `cars/all` · `rides` · `POST …/cars/{id}/approve` · `reject` · `POST …/drivers/{id}/verify` · `GET …/reports` · `POST …/reports/{id}/dismiss` · `remove-content` · `POST …/users/{id}/ban` |
 | Webhooks | `POST /api/payments/stripe/webhook` · `POST /api/payments/stripe/connect-webhook` |

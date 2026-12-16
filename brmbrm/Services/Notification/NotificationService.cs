@@ -107,6 +107,10 @@ public class NotificationService(AppDbContext db, IPushSender pushSender, TimePr
             .ExecuteUpdateAsync(s => s.SetProperty(n => n.ReadAt, now), ct);
     }
 
+    /// <summary>Deletes every notification in the user's inbox.</summary>
+    public async Task ClearAllAsync(Guid userId, CancellationToken ct) =>
+        await db.Notifications.Where(n => n.UserId == userId).ExecuteDeleteAsync(ct);
+
     // ---- devices ----
 
     public async Task RegisterDeviceAsync(Guid userId, string token, string environment, CancellationToken ct)

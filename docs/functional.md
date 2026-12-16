@@ -108,7 +108,7 @@ Notifications appear in the app (bell icon, with an unread badge) and, once the 
 | Payout sent | Driver |
 | Payout waiting for setup | Driver |
 
-Tapping a notification about a ride (in the app or on the lock screen) opens that ride; tapping a chat push opens the conversation. Logging out stops pushes to that phone.
+Tapping a notification about a ride (in the app or on the lock screen) opens that ride; tapping a chat push opens the conversation. Logging out stops pushes to that phone. "Clear" deletes the whole inbox after a confirmation (it can't be undone).
 
 ## Admin
 

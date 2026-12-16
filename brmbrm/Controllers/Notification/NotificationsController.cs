@@ -33,4 +33,12 @@ public class NotificationsController(NotificationService notifications) : ApiCon
         await notifications.MarkAllReadAsync(CurrentUserId, ct);
         return NoContent();
     }
+
+    /// <summary>Clear the inbox: delete all of the user's notifications.</summary>
+    [HttpDelete]
+    public async Task<IActionResult> ClearAll(CancellationToken ct)
+    {
+        await notifications.ClearAllAsync(CurrentUserId, ct);
+        return NoContent();
+    }
 }
