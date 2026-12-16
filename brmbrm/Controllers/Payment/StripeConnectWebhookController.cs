@@ -10,7 +10,8 @@ namespace BrmBrm.Controllers;
 /// <summary>
 /// Stripe Connect events about drivers' payout accounts. In the Stripe dashboard this is a separate webhook
 /// endpoint that listens to "Connected accounts", with its own signing secret (Stripe__ConnectWebhookSecret).
-/// Events: account.updated.
+/// Events: account.updated and capability.updated. Accounts created with Accounts v2 (all new ones) send
+/// capability.updated when they become able to receive transfers, not always account.updated.
 /// </summary>
 [Route("api/payments/stripe/connect-webhook")]
 [AllowAnonymous]
@@ -41,8 +42,14 @@ public class StripeConnectWebhookController(BrmBrm.Services.PayoutService payout
             return BadRequest();
         }
 
-        if (stripeEvent.Type == "account.updated" && stripeEvent.Data.Object is Account account)
-            await payouts.SyncAccountAsync(account.Id, ct);
+        var accountId = stripeEvent.Data.Object switch
+        {
+            Account account when stripeEvent.Type == "account.updated" => account.Id,
+            Capability capability when stripeEvent.Type == "capability.updated" => capability.AccountId ?? stripeEvent.Account,
+            _ => null,
+        };
+        if (accountId is not null)
+            await payouts.SyncAccountAsync(accountId, ct);
 
         return Ok();
     }

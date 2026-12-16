@@ -24,7 +24,7 @@ public record ConnectedAccountStatus(bool PayoutsEnabled, bool DetailsSubmitted)
 /// <summary>
 /// Hold money at booking, take it when the driver confirms, release or refund it otherwise.
 /// Maps directly onto Stripe PaymentIntents with capture_method=manual.
-/// Drivers are paid with Stripe Connect (Express accounts, separate charges and transfers): the rider's
+/// Drivers are paid with Stripe Connect (Accounts v2 recipient accounts with the Express dashboard, separate charges and transfers): the rider's
 /// money lands in BrmBrm's balance, and the driver's share is transferred to their account after the ride.
 /// </summary>
 public interface IPaymentProvider

@@ -19,7 +19,10 @@ public class StripePaymentProvider(IStripeClient stripe, IOptions<StripeOptions>
     private readonly PaymentIntentService _intents = new(stripe);
     private readonly RefundService _refunds = new(stripe);
     private readonly Stripe.AccountService _accounts = new(stripe);
-    private readonly AccountLinkService _accountLinks = new(stripe);
+    // Drivers' payout accounts are created and onboarded with Accounts v2: Stripe blocks v1 account creation
+    // for new Connect platforms. The v1 calls below (status, login links, transfers) work with v2 accounts too.
+    private readonly Stripe.V2.Core.AccountService _accountsV2 = V2(stripe).Core.Accounts;
+    private readonly Stripe.V2.Core.AccountLinkService _accountLinksV2 = V2(stripe).Core.AccountLinks;
     private readonly AccountLoginLinkService _loginLinks = new(stripe);
     private readonly TransferService _transfers = new(stripe);
 
@@ -92,33 +95,67 @@ public class StripePaymentProvider(IStripeClient stripe, IOptions<StripeOptions>
     public async Task<string?> GetClientSecretAsync(string providerPaymentId, CancellationToken ct) =>
         IsFake(providerPaymentId) ? null : (await _intents.GetAsync(providerPaymentId, cancellationToken: ct)).ClientSecret;
 
+    /// <summary>
+    /// A "recipient" account (Accounts v2): it can receive transfers from BrmBrm's balance and pay them out to the
+    /// driver's bank, nothing more. Express dashboard, so drivers see their balance and payouts. BrmBrm pays Stripe's
+    /// fees and is liable for losses, which the Express dashboard requires.
+    /// </summary>
     public async Task<string> CreateConnectedAccountAsync(Guid driverId, string email, CancellationToken ct)
     {
-        var account = await _accounts.CreateAsync(new AccountCreateOptions
+        var account = await _accountsV2.CreateAsync(new Stripe.V2.Core.AccountCreateOptions
         {
-            Type = "express",
-            Country = options.Value.MerchantCountryCode,
-            Email = email,
-            BusinessType = "individual",
-            Capabilities = new AccountCapabilitiesOptions
+            ContactEmail = email,
+            Dashboard = "express",
+            Identity = new Stripe.V2.Core.AccountCreateIdentityOptions
             {
-                CardPayments = new AccountCapabilitiesCardPaymentsOptions { Requested = true },
-                Transfers = new AccountCapabilitiesTransfersOptions { Requested = true },
+                Country = options.Value.MerchantCountryCode.ToLowerInvariant(),
+                EntityType = "individual",
+            },
+            Configuration = new Stripe.V2.Core.AccountCreateConfigurationOptions
+            {
+                Recipient = new Stripe.V2.Core.AccountCreateConfigurationRecipientOptions
+                {
+                    Capabilities = new Stripe.V2.Core.AccountCreateConfigurationRecipientCapabilitiesOptions
+                    {
+                        StripeBalance = new Stripe.V2.Core.AccountCreateConfigurationRecipientCapabilitiesStripeBalanceOptions
+                        {
+                            StripeTransfers = new Stripe.V2.Core.AccountCreateConfigurationRecipientCapabilitiesStripeBalanceStripeTransfersOptions
+                            {
+                                Requested = true,
+                            },
+                        },
+                    },
+                },
+            },
+            Defaults = new Stripe.V2.Core.AccountCreateDefaultsOptions
+            {
+                Currency = "eur",
+                Responsibilities = new Stripe.V2.Core.AccountCreateDefaultsResponsibilitiesOptions
+                {
+                    FeesCollector = "application",
+                    LossesCollector = "application",
+                },
             },
             Metadata = new Dictionary<string, string> { ["driver_id"] = driverId.ToString() },
-        }, new RequestOptions { IdempotencyKey = $"driver-{driverId}-account" }, ct);
+        }, new RequestOptions { IdempotencyKey = $"driver-{driverId}-account-v2" }, ct);
         logger.LogInformation("Stripe account {AccountId} created for driver {DriverId}", account.Id, driverId);
         return account.Id;
     }
 
     public async Task<string?> CreateOnboardingLinkAsync(string accountId, string returnUrl, string refreshUrl, CancellationToken ct)
     {
-        var link = await _accountLinks.CreateAsync(new AccountLinkCreateOptions
+        var link = await _accountLinksV2.CreateAsync(new Stripe.V2.Core.AccountLinkCreateOptions
         {
             Account = accountId,
-            Type = "account_onboarding",
-            ReturnUrl = returnUrl,
-            RefreshUrl = refreshUrl,
+            UseCase = new Stripe.V2.Core.AccountLinkCreateUseCaseOptions
+            {
+                Type = "account_onboarding",
+                AccountOnboarding = new Stripe.V2.Core.AccountLinkCreateUseCaseAccountOnboardingOptions
+                {
+                    ReturnUrl = returnUrl,
+                    RefreshUrl = refreshUrl,
+                },
+            },
         }, cancellationToken: ct);
         return link.Url;
     }
@@ -148,6 +185,10 @@ public class StripePaymentProvider(IStripeClient stripe, IOptions<StripeOptions>
         logger.LogInformation("Stripe transfer {TransferId} of {Amount} to {AccountId} for ride {RideId}", transfer.Id, amount, accountId, rideId);
         return transfer.Id;
     }
+
+    /// <summary>The v2 services are only reachable from the concrete client (Program.cs registers a <see cref="StripeClient"/>).</summary>
+    private static Stripe.V2Services V2(IStripeClient stripe) =>
+        stripe is StripeClient client ? client.V2 : throw new InvalidOperationException("Stripe Accounts v2 needs a StripeClient.");
 
     private static string TransferGroup(Guid rideId) => $"ride-{rideId}";
 
