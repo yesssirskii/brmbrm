@@ -26,7 +26,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 ## Drivers and cars
 
-- **Cars**: make, model, year, colour, category, transmission, horsepower, 0–100, top speed, seats, description, licence plate, photos, a price per hour (€, for joyrides) and an optional price per km (€, for destination rides only; without it the car isn't offered for destination rides).
+- **Cars**: make, model, year, colour, category, transmission, horsepower, 0–100, top speed, seats, description, licence plate, photos, a price per hour (€, for joyrides) and an optional price per km (€, for destination rides only; without it the car isn't offered for destination rides). Both prices show on each car in the driver's **My cars** list, and the car editor opens with the saved prices filled in so the driver can change them (emptying the price per km turns destination rides off).
 - A new car is **pending** until an admin approves it; only approved, listed cars appear to riders. The driver is notified of approval or rejection.
 - **Schedule**: a weekly schedule of working hours, plus one-off time off. Times are in the driver's time zone (default Europe/Zagreb).
 - **Base location and service radius** (10/25/50/100 km): where the driver starts from, and how far they will drive to pick a rider up.
