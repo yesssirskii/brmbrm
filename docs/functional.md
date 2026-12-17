@@ -26,7 +26,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 ## Drivers and cars
 
-- **Cars**: make, model, year, colour, category, transmission, horsepower, 0–100, top speed, seats, description, licence plate, photos, a price per hour (€, for joyrides) and an optional price per km (€, for destination rides only; without it the car isn't offered for destination rides).
+- **Cars**: make, model, year, colour, category, transmission, horsepower, 0–100, top speed, seats, description, licence plate, photos, a price per hour (€, for joyrides) and an optional price per km (€, for destination rides only; without it the car isn't offered for destination rides). The car editor labels the two prices by ride type, and the rider's car details show the price per km as the destination ride price.
 - A new car is **pending** until an admin approves it; only approved, listed cars appear to riders. The driver is notified of approval or rejection.
 - **Schedule**: a weekly schedule of working hours, plus one-off time off. Times are in the driver's time zone (default Europe/Zagreb).
 - **Base location and service radius** (10/25/50/100 km): where the driver starts from, and how far they will drive to pick a rider up.
@@ -38,7 +38,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 1. **Explore** shows cars near the rider, nearest first, with a green dot when the driver still has a free slot today and "Available tomorrow 10:00"-style hints otherwise. Exact driver addresses are never shown here.
 2. The rider opens a car, sees its details and the driver, and taps to book.
 3. **New ride**: at the top the rider picks the **ride type** (only shown when the car has a price per km):
-   - **Joyride** — time in the car. Pick a day, a duration (30 min – 4 h) and a free start time.
+   - **Joyride** (**Đir** in the Croatian app) — time in the car. Pick a day, a duration (30 min – 4 h) and a free start time.
    - **Destination ride** — a trip from a pickup point to a destination. The rider pins the destination on a map (and the pickup, if the driver should come to them). The backend works out the driving distance with Apple Maps; the price is **price per km × distance**, and the ride's length is the driving time rounded up to 30 minutes (max 8 h, 400 km). The rider sees the distance, driving time and full price, then picks a day and a free start time that fits that length.
 
    Free times come from the driver's schedule minus time off and other rides, on a 30-minute grid, at least 2 hours ahead and at most 60 days ahead.
