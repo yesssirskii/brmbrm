@@ -42,6 +42,11 @@ var jwt = config.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new Jwt
 if (string.IsNullOrWhiteSpace(jwt.SigningKey) || jwt.SigningKey.Length < 32)
     throw new InvalidOperationException("Jwt:SigningKey must be set and at least 32 characters long.");
 
+// Production must never run on the fake/logging fallbacks, and Stripe keys must come from one mode.
+var configCheck = StartupConfigCheck.Check(config, builder.Environment.EnvironmentName);
+if (configCheck.Errors.Count > 0)
+    throw new InvalidOperationException("Configuration problems:\n- " + string.Join("\n- ", configCheck.Errors));
+
 // ---- Auth ----
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -177,6 +182,8 @@ if (config.GetValue("BackgroundJobs:Enabled", true))
     builder.Services.AddHostedService<RideExpiryWorker>();
 
 var app = builder.Build();
+foreach (var warning in configCheck.Warnings)
+    app.Logger.LogWarning("Configuration: {Warning}", warning);
 
 // Each environment switches these on in its appsettings.{Environment}.json (Local and Dev both do).
 if (config.GetValue<bool>("Database:MigrateOnStartup") || config.GetValue<bool>("Database:SeedDemoData"))

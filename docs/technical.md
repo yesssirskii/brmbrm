@@ -62,9 +62,11 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `AppleMaps` | `TeamId`, `KeyId`, `PrivateKey` (the Maps key's .p8 text; `\n` escapes are fine) | Not set → `FakeRouteService` (straight line × 1.3 at 60 km/h) |
 | `Apns` | `TeamId`, `KeyId`, `PrivateKey` (the APNs key's .p8 text), `BundleId` (`net.joyridr-ios`) | Not set → `LoggingPushSender` |
 | `Email` | `ResendApiKey`, `From` | No key → `LoggingEmailSender` |
-| `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | On in Development and Dev |
+| `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | Both on in Development and Dev; Production migrates and never seeds |
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
 | `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |
+
+**Startup checks** (`StartupConfigCheck`, run before the app starts): in every environment a live Stripe secret key with a test publishable key (or the reverse) stops the app, and a live key outside Production logs a warning. In `Production` the app also refuses to start without `ConnectionStrings:Default`, all four `Stripe:*` keys (live, not test), `Apns:*`, `AppleMaps:*`, `Email:ResendApiKey`, or with a `resend.dev` sender or `SeedDemoData` on, because each of those would otherwise fall back to a fake or a log.
 
 User-secrets ids: `brmbrm-api` (Local), `brmbrm-api-dev` (the Dev launch profile on the Mac, which talks to the Railway database through `railway connect Postgres --tunnel-only`).
 
@@ -106,6 +108,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 - Confirm → capture. Decline / expiry / rider cancel before confirm → cancel the intent. Cancellation after capture → refund (full or none, see functional docs).
 - Webhook events: `payment_intent.amount_capturable_updated`, `payment_intent.payment_failed`, `payment_intent.canceled`, signed with `Stripe__WebhookSecret`.
 - PaymentIntents carry `transfer_group = ride-{id}`; capture stores the charge id on `Payment.ChargeId`.
+- Both webhooks ignore (with a 200 and a warning in the log) events whose `livemode` doesn't match the secret key's mode, so a test endpoint pointed at the production host, or the reverse, can't move rides or accounts.
 
 ### Driver payouts (Stripe Connect)
 
@@ -124,7 +127,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 - `POST /api/rides/quote` and `POST /api/rides` (type `destination`) both compute the route on the server: distance rounded to 0.1 km, price = `Car.PricePerKm` × km (snapshotted on the ride), length = driving time rounded up to 30 min. The client's duration and price are ignored.
 - Pickup must be *Pick me up* (inside the service radius) or *I'll come to the driver* (the driver's base). Errors: `destination_not_offered`, `invalid_meeting_point`, `no_route`, `destination_too_close` (< 1 km), `destination_too_far`, `meeting_point_fixed` (changing a destination ride's pickup).
 - Test cards: `4242 4242 4242 4242`, `4000 0025 0000 3155` (3-D Secure), `4000 0000 0000 0002` (declined).
-- Apple Pay works in test mode with merchant `merchant.org.joyridr`; live mode needs its own Apple Pay certificate in the live Stripe account.
+- Apple Pay works in test mode with merchant `merchant.org.joyridr`. Live mode keeps the same merchant id and entitlement; it needs a Stripe-issued Apple Pay certificate that live mode accepts (see [Going live with Stripe](#going-live-with-stripe)).
 
 ### Push notifications (APNs)
 
@@ -144,7 +147,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 dotnet test
 ```
 
-xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status and the APNs sender (hosts, headers, payload, rejected tokens). GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
+xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status, the APNs sender (hosts, headers, payload, rejected tokens) and the startup configuration checks. GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
 
 ### Deployment (Railway Dev)
 
@@ -152,6 +155,29 @@ xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km
 - Variables: `ASPNETCORE_ENVIRONMENT=Dev`, `ConnectionStrings__Default`, `Jwt__SigningKey`, `Database__DemoPassword`, `Stripe__*` (incl. `Stripe__ConnectWebhookSecret`), `Email__*`, `AppleMaps__TeamId/KeyId/PrivateKey`, `Apns__TeamId/KeyId/PrivateKey`.
 - Volume at `/app/wwwroot/uploads` for photos. Domain: https://brmbrm-dev.up.railway.app. The pre-rename https://joyridr-dev.up.railway.app points at the same service, for TestFlight builds made before the rename; remove it once none are in use.
 - Docker isn't installed on the Mac, so the Dockerfile is only checked by CI and Railway.
+
+### Deployment (Railway Production)
+
+Not created yet. The plan:
+
+- Railway project "brmbrm", environment **production** (EU West), created fresh rather than duplicated from `dev`. Services: its own `Postgres` (private only, backups on) and the API, built from the root `Dockerfile`, deploying branch **`main`** after CI passes.
+- Domain: `https://api.brmbrmapp.com` (Railway custom domain; Cloudflare CNAME `api`, DNS only). The iOS Release configuration points here.
+- Variables: `ASPNETCORE_ENVIRONMENT=Production`, `ConnectionStrings__Default` (from `${{Postgres.PG*}}`), a new `Jwt__SigningKey` (never Dev's), live `Stripe__SecretKey`/`PublishableKey`/`WebhookSecret`/`ConnectWebhookSecret`, `Apns__TeamId/KeyId/PrivateKey` (a key of its own), `AppleMaps__TeamId/KeyId/PrivateKey`, `Email__ResendApiKey` and `Email__From` on brmbrmapp.com. No `Database__DemoPassword`: `appsettings.Production.json` migrates on startup and never seeds. A missing value stops the app (see the startup checks above), so a broken deploy fails instead of running on fakes.
+- Volume at `/app/wwwroot/uploads` for photos.
+- No demo accounts: the first admin is a normal sign-up promoted with SQL (`railway connect Postgres` in the production environment), and the App Review accounts are made by hand.
+- Releases: a PR from `dev` into `main`, merged with a merge commit; hotfixes branch from `main` and are merged back into `dev`.
+
+### Going live with Stripe
+
+Live keys go only on Production; Dev keeps test keys, because its database holds test-mode ids (`pi_…`, `acct_…`) that don't exist in live mode.
+
+1. Activate the live account (business details, OIB, IBAN, 2-step login) and fill in the public details: statement descriptor `BRMBRM`, support contact, website `https://brmbrmapp.com` with terms, privacy and cancellation pages.
+2. Connect (live): platform profile (marketplace), separate charges and transfers, BrmBrm responsible for fees and losses; branding (name, icon, colour).
+3. Keys: `pk_live_…` and `sk_live_…`, or a restricted `rk_live_…` with write access to PaymentIntents, Refunds, Transfers, Accounts (v1 and v2) and Account Links, read on Charges. Paste them only into Railway.
+4. Webhooks (live): `https://api.brmbrmapp.com/api/payments/stripe/webhook` on **Your account** with the three `payment_intent.*` events above → `Stripe__WebhookSecret`; `https://api.brmbrmapp.com/api/payments/stripe/connect-webhook` on **Connected accounts** with `account.updated` and `capability.updated` → `Stripe__ConnectWebhookSecret`.
+5. Payment methods (live): cards and Apple Pay on.
+6. Apple Pay: in live mode open Settings › Payment methods › Apple Pay › iOS certificates. If `merchant.org.joyridr` is listed with a valid certificate, nothing more is needed. Otherwise add it, upload Stripe's CSR under the merchant id's *Apple Pay Payment Processing Certificate* in the Apple Developer portal, and upload the `.cer` back to Stripe. Note its expiry (about 25 months).
+7. Before the first real rider: one live ride with your own card (book, confirm, complete, transfer to a real driver account), one refund, and both webhooks showing 2xx deliveries.
 
 ## iOS app
 
@@ -167,7 +193,10 @@ xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km
 |---|---|---|---|
 | Local | `DEBUG LOCAL` | `http://M2-MacBook-Air.local:5105` (Simulator uses `localhost:5105`) | BrmBrm Local scheme |
 | Dev | `DEBUG` | `https://brmbrm-dev.up.railway.app` | BrmBrm Dev scheme (run) |
-| Release | — | `https://brmbrm-dev.up.railway.app` | Archives of both schemes (TestFlight) |
+| TestFlight | — (optimized like Release) | `https://brmbrm-dev.up.railway.app` | Archives of BrmBrm Local and BrmBrm Dev (TestFlight testers on Railway Dev) |
+| Release | — | `https://api.brmbrmapp.com` | BrmBrm scheme (run and archive): App Store builds on Production |
+
+Both kinds of archive share the bundle id and App Store Connect record; tell them apart by build number. Until Production is up, Release builds can't reach their API.
 
 Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`merchant.org.joyridr`). A `BRMBRM_API_URL` environment variable in the scheme overrides the URL.
 

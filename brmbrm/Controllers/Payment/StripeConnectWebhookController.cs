@@ -42,6 +42,13 @@ public class StripeConnectWebhookController(BrmBrm.Services.PayoutService payout
             return BadRequest();
         }
 
+        // A test-mode endpoint pointed at this server (or the reverse) must never move rides or accounts.
+        if (stripeEvent.Livemode != options.Value.IsLiveMode)
+        {
+            logger.LogWarning("Ignored a Stripe Connect webhook event {EventId} from the other mode (livemode {Livemode}).", stripeEvent.Id, stripeEvent.Livemode);
+            return Ok();
+        }
+
         var accountId = stripeEvent.Data.Object switch
         {
             Account account when stripeEvent.Type == "account.updated" => account.Id,

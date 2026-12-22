@@ -49,6 +49,13 @@ public class StripeWebhookController(RideService rides, IOptions<StripeOptions> 
             return BadRequest();
         }
 
+        // A test-mode endpoint pointed at this server (or the reverse) must never move rides or accounts.
+        if (stripeEvent.Livemode != options.Value.IsLiveMode)
+        {
+            logger.LogWarning("Ignored a Stripe webhook event {EventId} from the other mode (livemode {Livemode}).", stripeEvent.Id, stripeEvent.Livemode);
+            return Ok();
+        }
+
         if (HandledEvents.Contains(stripeEvent.Type) && stripeEvent.Data.Object is PaymentIntent intent)
             await rides.SyncPaymentByProviderIdAsync(intent.Id, ct);
 
