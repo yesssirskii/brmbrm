@@ -28,4 +28,16 @@ public class StripeOptions
 
     /// <summary>Shown on the payment sheet and on the rider's bank statement description.</summary>
     public string MerchantDisplayName { get; set; } = "BrmBrm";
+
+    /// <summary>True when <see cref="SecretKey"/> is a live key (sk_live_… or a restricted rk_live_…).</summary>
+    public bool IsLiveMode => KeyIsLive(SecretKey) == true;
+
+    /// <summary>Whether a Stripe key is live (true), test (false), or not a recognisable key (null).</summary>
+    public static bool? KeyIsLive(string? key) => key switch
+    {
+        null => null,
+        _ when key.Contains("_live_", StringComparison.Ordinal) => true,
+        _ when key.Contains("_test_", StringComparison.Ordinal) => false,
+        _ => null,
+    };
 }

@@ -118,7 +118,7 @@ flowchart TB
 - `RootView` switches between the auth flow, the rider app and the driver app based on `SessionStore`.
 - Each screen has an `@Observable` model that calls a service; views re-render from model state.
 - Strings come from `Localization/en.json` and `hr.json` through `t("key")`.
-- Build configurations Local, Dev and Release set `BRMBRM_API_URL`; TestFlight builds are archived from the Dev scheme.
+- Build configurations Local, Dev, TestFlight and Release set `BRMBRM_API_URL`; TestFlight builds are archived from the Dev scheme (TestFlight configuration, Railway Dev), App Store builds from the BrmBrm scheme (Release, Production).
 
 ## Environments and delivery
 
@@ -128,15 +128,18 @@ flowchart LR
     Dev -- "GitHub Actions CI<br/>build, test, docker build" --> RW["Railway Dev<br/>API + Postgres"]
     Dev -- "Xcode archive (Dev scheme)" --> TF["TestFlight"]
     TF --> RW
-    Dev -. "later" .-> Main["main → production"]
+    Dev -- "release PR" --> Main["main"]
+    Main -- "CI" --> RP["Railway Production<br/>api.brmbrmapp.com (planned)"]
+    Main -- "Xcode archive (BrmBrm scheme)" --> AS["App Store"]
+    AS --> RP
 ```
 
-| | Local | Dev |
-|---|---|---|
-| Backend | `dotnet run` on the Mac (`Development`) | Railway, Dockerfile, `ASPNETCORE_ENVIRONMENT=Dev` |
-| Database | Homebrew Postgres | Railway Postgres (private network) |
-| Secrets | `dotnet user-secrets` (`brmbrm-api`) | Railway variables |
-| iOS | "BrmBrm Local" scheme | "BrmBrm Dev" scheme, TestFlight |
-| Payments / email | Fake unless keys set | Stripe test mode (+ Connect), Resend |
-| Routing | Fake (straight line) unless an Apple Maps key is set | Apple Maps Server API once `AppleMaps__*` is set |
-| Push | Logged unless an APNs key is set (Xcode builds use the sandbox) | APNs once `Apns__*` is set (TestFlight builds use production) |
+| | Local | Dev | Production (planned) |
+|---|---|---|---|
+| Backend | `dotnet run` on the Mac (`Development`) | Railway, Dockerfile, `ASPNETCORE_ENVIRONMENT=Dev` | Railway, same Dockerfile, `ASPNETCORE_ENVIRONMENT=Production`, branch `main` |
+| Database | Homebrew Postgres | Railway Postgres (private network) | Its own Railway Postgres, no demo data |
+| Secrets | `dotnet user-secrets` (`brmbrm-api`) | Railway variables | Railway variables, all required at startup |
+| iOS | "BrmBrm Local" scheme | "BrmBrm Dev" scheme (TestFlight configuration), TestFlight | "BrmBrm" scheme (Release configuration), App Store |
+| Payments / email | Fake unless keys set | Stripe test mode (+ Connect), Resend | Stripe live mode (+ Connect), Resend on brmbrmapp.com |
+| Routing | Fake (straight line) unless an Apple Maps key is set | Apple Maps Server API once `AppleMaps__*` is set | Apple Maps Server API |
+| Push | Logged unless an APNs key is set (Xcode builds use the sandbox) | APNs once `Apns__*` is set (TestFlight builds use production) | APNs (production) |
