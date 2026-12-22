@@ -222,5 +222,5 @@ The app was called JOYRIDR until December 2026. What changed and what deliberate
 - Role values `JoyRider` / `JoyDriver` in the API and database, and the `joy_riders` / `joy_drivers` tables: installed builds and stored data use them.
 - Demo accounts `@joyridr.dev`: existing databases already have them.
 
-**Still to do for the new domain, `brmbrmapp.com`:** connect the website to Cloudflare (see [Website](#website)), Resend domain verification and the `Email__From` address, the support@ mailbox, the privacy/terms URLs in the app, App Store Connect name and URLs.
+**Still to do for the new domain, `brmbrmapp.com`:** connect the website to Cloudflare (see [Website](#website)), Resend domain verification and the `Email__From` address, the support@ mailbox, App Store Connect name and URLs. The app's Terms and Privacy links (`AppConfig.swift`) already point at brmbrmapp.com, under `/hr` when the app is in Croatian.
 
