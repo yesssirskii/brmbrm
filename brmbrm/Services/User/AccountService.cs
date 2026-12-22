@@ -95,6 +95,16 @@ public class AccountService(
             .SetProperty(r => r.MeetingAddress, (string?)null)
             .SetProperty(r => r.MeetingLatitude, (double?)null)
             .SetProperty(r => r.MeetingLongitude, (double?)null), ct);
+        // Where they were driven to. Only for their own bookings: a rider keeps their history when the driver leaves.
+        await db.Rides.Where(r => r.RiderId == userId).ExecuteUpdateAsync(s => s
+            .SetProperty(r => r.DestinationAddress, (string?)null)
+            .SetProperty(r => r.DestinationLatitude, (double?)null)
+            .SetProperty(r => r.DestinationLongitude, (double?)null), ct);
+        // The driver's inbox repeats those places in "New ride request" and "Meeting point changed".
+        await db.Notifications
+            .Where(n => (n.Type == NotificationType.RideRequested || n.Type == NotificationType.MeetingPointUpdated)
+                        && db.Rides.Any(r => r.Id == n.RideId && r.RiderId == userId))
+            .ExecuteDeleteAsync(ct);
 
         // ---- Sessions, devices, inbox, blocks ----
         await db.RefreshTokens.Where(t => t.UserId == userId).ExecuteDeleteAsync(ct);

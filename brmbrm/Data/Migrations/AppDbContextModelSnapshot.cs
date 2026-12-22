@@ -330,77 +330,6 @@ namespace BrmBrm.Data.Migrations
                     b.ToTable("device_tokens", (string)null);
                 });
 
-            modelBuilder.Entity("BrmBrm.Models.DriverTimeOff", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid>("DriverId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("driver_id");
-
-                    b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("ends_at");
-
-                    b.Property<string>("Reason")
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("starts_at");
-
-                    b.HasKey("Id")
-                        .HasName("pk_driver_time_off");
-
-                    b.HasIndex("DriverId", "StartsAt")
-                        .HasDatabaseName("ix_driver_time_off_driver_id_starts_at");
-
-                    b.ToTable("driver_time_off", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_driver_time_off_times", "ends_at > starts_at");
-                        });
-                });
-
-            modelBuilder.Entity("BrmBrm.Models.DriverWeeklyAvailability", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<int>("DayOfWeek")
-                        .HasColumnType("integer")
-                        .HasColumnName("day_of_week");
-
-                    b.Property<Guid>("DriverId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("driver_id");
-
-                    b.Property<TimeOnly>("EndTime")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("end_time");
-
-                    b.Property<TimeOnly>("StartTime")
-                        .HasColumnType("time without time zone")
-                        .HasColumnName("start_time");
-
-                    b.HasKey("Id")
-                        .HasName("pk_driver_weekly_availability");
-
-                    b.HasIndex("DriverId", "DayOfWeek")
-                        .HasDatabaseName("ix_driver_weekly_availability_driver_id_day_of_week");
-
-                    b.ToTable("driver_weekly_availability", null, t =>
-                        {
-                            t.HasCheckConstraint("ck_driver_weekly_availability_times", "end_time > start_time");
-                        });
-                });
-
             modelBuilder.Entity("BrmBrm.Models.DriverProfile", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -493,32 +422,75 @@ namespace BrmBrm.Data.Migrations
                         });
                 });
 
-            modelBuilder.Entity("BrmBrm.Models.RiderProfile", b =>
+            modelBuilder.Entity("BrmBrm.Models.DriverTimeOff", b =>
                 {
-                    b.Property<Guid>("UserId")
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
-                        .HasColumnName("user_id");
+                        .HasColumnName("id");
 
-                    b.Property<int>("CompletedRides")
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
+
+                    b.Property<DateTimeOffset>("EndsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("ends_at");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("StartsAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("starts_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_driver_time_off");
+
+                    b.HasIndex("DriverId", "StartsAt")
+                        .HasDatabaseName("ix_driver_time_off_driver_id_starts_at");
+
+                    b.ToTable("driver_time_off", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_driver_time_off_times", "ends_at > starts_at");
+                        });
+                });
+
+            modelBuilder.Entity("BrmBrm.Models.DriverWeeklyAvailability", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DayOfWeek")
                         .HasColumnType("integer")
-                        .HasColumnName("completed_rides");
+                        .HasColumnName("day_of_week");
 
-                    b.Property<DateOnly?>("DateOfBirth")
-                        .HasColumnType("date")
-                        .HasColumnName("date_of_birth");
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("driver_id");
 
-                    b.Property<double>("RatingAverage")
-                        .HasColumnType("double precision")
-                        .HasColumnName("rating_average");
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
 
-                    b.Property<int>("RatingCount")
-                        .HasColumnType("integer")
-                        .HasColumnName("rating_count");
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
 
-                    b.HasKey("UserId")
-                        .HasName("pk_joy_riders");
+                    b.HasKey("Id")
+                        .HasName("pk_driver_weekly_availability");
 
-                    b.ToTable("joy_riders", (string)null);
+                    b.HasIndex("DriverId", "DayOfWeek")
+                        .HasDatabaseName("ix_driver_weekly_availability_driver_id_day_of_week");
+
+                    b.ToTable("driver_weekly_availability", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_driver_weekly_availability_times", "end_time > start_time");
+                        });
                 });
 
             modelBuilder.Entity("BrmBrm.Models.Notification", b =>
@@ -1107,12 +1079,40 @@ namespace BrmBrm.Data.Migrations
 
                     b.ToTable("rides", null, t =>
                         {
-                            t.HasCheckConstraint("ck_rides_destination", "type <> 'Destination' OR (destination_latitude IS NOT NULL AND destination_longitude IS NOT NULL AND distance_km IS NOT NULL AND price_per_km IS NOT NULL)");
+                            t.HasCheckConstraint("ck_rides_destination", "type <> 'Destination' OR (distance_km IS NOT NULL AND price_per_km IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_rides_price", "price >= 0");
 
                             t.HasCheckConstraint("ck_rides_times", "ends_at > starts_at");
                         });
+                });
+
+            modelBuilder.Entity("BrmBrm.Models.RiderProfile", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("CompletedRides")
+                        .HasColumnType("integer")
+                        .HasColumnName("completed_rides");
+
+                    b.Property<DateOnly?>("DateOfBirth")
+                        .HasColumnType("date")
+                        .HasColumnName("date_of_birth");
+
+                    b.Property<double>("RatingAverage")
+                        .HasColumnType("double precision")
+                        .HasColumnName("rating_average");
+
+                    b.Property<int>("RatingCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("rating_count");
+
+                    b.HasKey("UserId")
+                        .HasName("pk_joy_riders");
+
+                    b.ToTable("joy_riders", (string)null);
                 });
 
             modelBuilder.Entity("BrmBrm.Models.User", b =>
@@ -1307,6 +1307,18 @@ namespace BrmBrm.Data.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("BrmBrm.Models.DriverProfile", b =>
+                {
+                    b.HasOne("BrmBrm.Models.User", "User")
+                        .WithOne("DriverProfile")
+                        .HasForeignKey("BrmBrm.Models.DriverProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_joy_drivers_users_user_id");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("BrmBrm.Models.DriverTimeOff", b =>
                 {
                     b.HasOne("BrmBrm.Models.DriverProfile", "Driver")
@@ -1329,30 +1341,6 @@ namespace BrmBrm.Data.Migrations
                         .HasConstraintName("fk_driver_weekly_availability_joy_drivers_driver_id");
 
                     b.Navigation("Driver");
-                });
-
-            modelBuilder.Entity("BrmBrm.Models.DriverProfile", b =>
-                {
-                    b.HasOne("BrmBrm.Models.User", "User")
-                        .WithOne("DriverProfile")
-                        .HasForeignKey("BrmBrm.Models.DriverProfile", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_joy_drivers_users_user_id");
-
-                    b.Navigation("User");
-                });
-
-            modelBuilder.Entity("BrmBrm.Models.RiderProfile", b =>
-                {
-                    b.HasOne("BrmBrm.Models.User", "User")
-                        .WithOne("RiderProfile")
-                        .HasForeignKey("BrmBrm.Models.RiderProfile", "UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_joy_riders_users_user_id");
-
-                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BrmBrm.Models.Notification", b =>
@@ -1498,6 +1486,18 @@ namespace BrmBrm.Data.Migrations
                     b.Navigation("Driver");
 
                     b.Navigation("Rider");
+                });
+
+            modelBuilder.Entity("BrmBrm.Models.RiderProfile", b =>
+                {
+                    b.HasOne("BrmBrm.Models.User", "User")
+                        .WithOne("RiderProfile")
+                        .HasForeignKey("BrmBrm.Models.RiderProfile", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_joy_riders_users_user_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("BrmBrm.Models.UserBlock", b =>
