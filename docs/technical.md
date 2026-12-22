@@ -233,6 +233,7 @@ Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` pl
 
 - **Try it locally**: `cd website && npx wrangler dev`.
 - **Hosting**: a Cloudflare Worker that only serves static files (`website/wrangler.jsonc`, which also attaches the domain). Connect the repo once in Cloudflare (Workers & Pages › Create › Import a repository) with production branch `dev`, root directory `website`, no build command and deploy command `npx wrangler deploy`. Every push to `dev` then publishes it.
+- **Email header**: `website/public/email/header.png` is the header image in the email template kept in Resend. Emails already sent load it from the site, so keep its address.
 - **Contact email**: support@brmbrmapp.com, forwarded with Cloudflare Email Routing.
 - **Legal pages are drafts** until a legal operator exists. To finish them, in both languages: replace the highlighted placeholder with the name, address and OIB, remove the draft line and the `noindex` tag, and set the date.
 - The legal and support pages describe how the app behaves (prices, refunds, commission, data collected, account deletion). Update them in both languages when that changes.
