@@ -18,6 +18,7 @@ public class AuthService(
     IPasswordHasher<User> passwordHasher,
     IOptions<JwtOptions> jwtOptions,
     EmailQueue emails,
+    IOptions<EmailOptions> emailOptions,
     TimeProvider clock,
     ILogger<AuthService> logger)
 {
@@ -222,7 +223,7 @@ public class AuthService(
     private static ApiException TooManyAttempts() =>
         ApiException.BadRequest("Too many wrong tries. Ask for a new code.", "too_many_attempts");
 
-    private static EmailMessage ResetCodeEmail(User user, string code)
+    private EmailMessage ResetCodeEmail(User user, string code)
     {
         var minutes = (int)ResetCodeLifetime.TotalMinutes;
         var name = System.Net.WebUtility.HtmlEncode(user.FirstName);
@@ -245,7 +246,14 @@ public class AuthService(
               <p style="font-size:14px;color:#555;margin:0">If you didn't ask to reset your password, you can ignore this email; your password stays the same.</p>
             </div>
             """;
-        return new EmailMessage(user.Email, $"Your BrmBrm code: {code}", html, text);
+        var templateId = emailOptions.Value.PasswordResetTemplateId;
+        var template = string.IsNullOrWhiteSpace(templateId) ? null : new EmailTemplate(templateId, new Dictionary<string, string>
+        {
+            ["NAME"] = name,
+            ["CODE"] = code,
+            ["MINUTES"] = minutes.ToString(),
+        });
+        return new EmailMessage(user.Email, $"Your BrmBrm code: {code}", html, text, template);
     }
 
     public async Task LogoutAsync(string refreshToken, CancellationToken ct)

@@ -61,7 +61,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `Payouts` | `CommissionPercent` 15, `TransferDelayMinutes` 15 | `PayoutOptions` |
 | `AppleMaps` | `TeamId`, `KeyId`, `PrivateKey` (the Maps key's .p8 text; `\n` escapes are fine) | Not set → `FakeRouteService` (straight line × 1.3 at 60 km/h) |
 | `Apns` | `TeamId`, `KeyId`, `PrivateKey` (the APNs key's .p8 text), `BundleId` (`net.joyridr-ios`) | Not set → `LoggingPushSender` |
-| `Email` | `ResendApiKey`, `From` | No key → `LoggingEmailSender` |
+| `Email` | `ResendApiKey`, `From`, `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
 | `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | Both on in Development and Dev; Production migrates and never seeds |
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
 | `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |

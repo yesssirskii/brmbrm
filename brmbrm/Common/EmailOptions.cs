@@ -15,4 +15,10 @@ public class EmailOptions
     /// and Resend then only delivers to the address the Resend account was created with.
     /// </summary>
     public string From { get; set; } = "BrmBrm <onboarding@resend.dev>";
+
+    /// <summary>
+    /// Id of the published Resend template for password reset codes (variables NAME, CODE, MINUTES).
+    /// When it's empty, the design built into AuthService is sent.
+    /// </summary>
+    public string? PasswordResetTemplateId { get; set; }
 }
