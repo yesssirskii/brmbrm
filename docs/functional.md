@@ -21,7 +21,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 - Sign up with email and password; log in; reset a forgotten password with a 6-digit code sent by email.
 - Profile: name, username, profile photo, phone number.
 - Phone numbers are shown to the other side only while a ride is confirmed or in progress.
-- Delete account (Profile): open rides are closed with the usual refund rules and personal data is removed.
+- Delete account (Profile): open rides are closed with the usual refund rules and personal data is removed, including the meeting points and destinations of past rides.
 - Block a user (no more bookings or chats between the two) and report a user, car, review or message.
 
 ## Drivers and cars

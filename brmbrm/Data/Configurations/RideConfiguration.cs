@@ -14,8 +14,9 @@ public class RideConfiguration : IEntityTypeConfiguration<Ride>
         {
             t.HasCheckConstraint("ck_rides_times", "ends_at > starts_at");
             t.HasCheckConstraint("ck_rides_price", "price >= 0");
+            // The destination itself isn't required: it's cleared when the rider deletes their account.
             t.HasCheckConstraint("ck_rides_destination",
-                "type <> 'Destination' OR (destination_latitude IS NOT NULL AND destination_longitude IS NOT NULL AND distance_km IS NOT NULL AND price_per_km IS NOT NULL)");
+                "type <> 'Destination' OR (distance_km IS NOT NULL AND price_per_km IS NOT NULL)");
         });
 
         b.Property(r => r.Version).IsRowVersion();
