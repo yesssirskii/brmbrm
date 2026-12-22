@@ -1,0 +1,13 @@
+{
+  // The public website (brmbrmapp.com), served by Cloudflare as plain files. See docs/technical.md, "Website".
+  "name": "brmbrm-website",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "brmbrmapp.com", "custom_domain": true },
+    { "pattern": "www.brmbrmapp.com", "custom_domain": true }
+  ]
+}

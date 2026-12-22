@@ -33,9 +33,9 @@ BrmBrm is an iOS app where riders book time in a driver's sports car.
 - Cancellation: a rider gets a full refund until 12h before the start. Later: no refund, and the money is split as for a completed ride. A driver cancelling always means a full refund. The rule is shown before the rider requests.
 - Payouts: Stripe Connect, separate charges and transfers, driver accounts created with Accounts v2 (recipient, Express dashboard). BrmBrm keeps 15%; the driver's share is transferred 15 min after the ride completes.
 - Apple Pay is in Stripe test mode only (merchant `merchant.org.joyridr`); live Stripe needs its own Apple Pay certificate.
-- Domain: joyridr.org (website, legal pages, email sender).
+- Domain: brmbrmapp.com (website, legal pages, email sender), on Cloudflare. The site is in `website/`; its legal and support pages must match the app's behaviour.
 
 ## Naming
 - The app is **BrmBrm** (renamed from JOYRIDR in December 2026). Use "BrmBrm" in text and "BRMBRM" for the wordmark.
 - Some identifiers deliberately keep the old name (bundle id, Apple Pay merchant, keychain service, JWT issuer/audience, `JoyRider`/`JoyDriver` role values, `joy_*` tables, `@joyridr.dev` demo accounts); see "The rename from JOYRIDR to BrmBrm" in `docs/technical.md`. Don't rename those.
-- The domain is still `joyridr.org` until the new one (brmbrmapp.com or brmbrm.io) is bought.
+- The domain is `brmbrmapp.com`; it replaces `joyridr.org`.

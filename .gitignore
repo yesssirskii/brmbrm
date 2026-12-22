@@ -6,3 +6,6 @@ riderModule.iml
 .DS_Store
 *.user
 brmbrm/wwwroot/uploads/
+
+# Cloudflare Wrangler (website/) local files
+.wrangler/

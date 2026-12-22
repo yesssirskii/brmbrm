@@ -198,6 +198,16 @@ Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` pl
 
 `brmbrm-iosTests` (Swift Testing) and `brmbrm-iosUITests`. Run them from Xcode or `xcodebuild test -scheme "BrmBrm Local" -destination 'platform=iOS Simulator,name=iPhone 17'`.
 
+## Website
+
+`website/` holds the public site, brmbrmapp.com: landing page, `/privacy`, `/terms` and `/support`, in English and in Croatian under `/hr`. It is plain HTML and one CSS file in `website/public`, with no build step, cookies or scripts. The header and footer are repeated in every page, so change them everywhere.
+
+- **Try it locally**: `cd website && npx wrangler dev`.
+- **Hosting**: a Cloudflare Worker that only serves static files (`website/wrangler.jsonc`, which also attaches the domain). Connect the repo once in Cloudflare (Workers & Pages › Create › Import a repository) with production branch `dev`, root directory `website`, no build command and deploy command `npx wrangler deploy`. Every push to `dev` then publishes it.
+- **Contact email**: support@brmbrmapp.com, forwarded with Cloudflare Email Routing.
+- **Legal pages are drafts** until a legal operator exists. To finish them, in both languages: replace the highlighted placeholder with the name, address and OIB, remove the draft line and the `noindex` tag, and set the date.
+- The legal and support pages describe how the app behaves (prices, refunds, commission, data collected, account deletion). Update them in both languages when that changes.
+
 ## The rename from JOYRIDR to BrmBrm
 
 The app was called JOYRIDR until December 2026. What changed and what deliberately didn't:
@@ -212,5 +222,5 @@ The app was called JOYRIDR until December 2026. What changed and what deliberate
 - Role values `JoyRider` / `JoyDriver` in the API and database, and the `joy_riders` / `joy_drivers` tables: installed builds and stored data use them.
 - Demo accounts `@joyridr.dev`: existing databases already have them.
 
-**Still to do once the new domain is bought** (`joyridr.org` is used until then): Cloudflare DNS, Resend domain verification and the `Email__From` address, the support@/privacy@ mailboxes, the website and legal pages, the privacy/terms URLs in the app, App Store Connect name and URLs.
+**Still to do for the new domain, `brmbrmapp.com`:** connect the website to Cloudflare (see [Website](#website)), Resend domain verification and the `Email__From` address, the support@ mailbox, the privacy/terms URLs in the app, App Store Connect name and URLs.
 
