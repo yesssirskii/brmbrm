@@ -93,6 +93,7 @@ public class CarService(AppDbContext db, IFileStorage storage, AvailabilityServi
     {
         if (await db.Cars.CountAsync(c => c.DriverId == driverId && c.DeletedAt == null, ct) >= MaxCarsPerDriver)
             throw ApiException.BadRequest($"You can have at most {MaxCarsPerDriver} cars.", "too_many_cars");
+        ContentFilter.EnsureAllowed(request.Description);
 
         var car = new Car { DriverId = driverId };
         Apply(car, request);
@@ -104,6 +105,7 @@ public class CarService(AppDbContext db, IFileStorage storage, AvailabilityServi
     public async Task<CarDetailDto> UpdateAsync(Guid driverId, Guid carId, UpsertCarRequest request, CancellationToken ct)
     {
         var car = await LoadOwnCarAsync(driverId, carId, ct);
+        ContentFilter.EnsureAllowed(request.Description, car.Description);
 
         // Changing what the car actually is needs a fresh review, so nobody can get a
         // supercar approved and then swap it for a hatchback.

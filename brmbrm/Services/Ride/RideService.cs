@@ -113,6 +113,7 @@ public class RideService(
 
     public async Task<RideDto> CreateAsync(Guid riderId, CreateRideRequest request, CancellationToken ct)
     {
+        ContentFilter.EnsureAllowed(request.Note);
         var car = await LoadBookableCarAsync(riderId, request.CarId, ct);
 
         var destination = request.Type == RideType.Destination;
@@ -320,6 +321,7 @@ public class RideService(
         var ride = await LoadForUpdateAsync(rideId, ct);
         EnsureDriver(ride, driverId);
         EnsureStatus(ride, RideStatus.Requested);
+        ContentFilter.EnsureAllowed(reason);
         var now = clock.GetUtcNow();
 
         await ReleasePaymentAsync(ride, now, ct);
@@ -334,6 +336,7 @@ public class RideService(
 
     public async Task<RideDto> CancelAsync(Guid userId, Guid rideId, string? reason, CancellationToken ct)
     {
+        ContentFilter.EnsureAllowed(reason);
         var ride = await LoadForUpdateAsync(rideId, ct);
         var now = clock.GetUtcNow();
 
@@ -529,6 +532,7 @@ public class RideService(
         EnsureStatus(ride, RideStatus.Completed);
         if (ride.Reviews.Any(r => r.AuthorId == userId))
             throw ApiException.Conflict("You already reviewed this ride.", "already_reviewed");
+        ContentFilter.EnsureAllowed(request.Comment);
 
         var isRider = ride.RiderId == userId;
         var review = new Review

@@ -84,6 +84,8 @@ dotnet ef database update --project brmbrm     # or just run the app in Developm
 
 All endpoints except `/api/auth/*` and `/health` need `Authorization: Bearer <accessToken>`. Errors are RFC 7807 ProblemDetails with a `code` (e.g. `slot_unavailable`, `outside_service_area`).
 
+**Offensive language**: `ContentFilter.EnsureAllowed(text)` (in `Common/`) answers 400 `objectionable_content` when text contains a word from `Common/ContentFilter.txt`. Call it, before saving anything, for every new field with text that other users read; for edits pass the saved text too. The format of the list is explained at its top. `ContentFilterTests` has the sentences that must be blocked and the ones that must pass; add one when you change the list.
+
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register` · `login` · `refresh` · `forgot-password` · `reset-password` · `logout` |

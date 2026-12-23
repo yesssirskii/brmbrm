@@ -90,6 +90,12 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 - Riders and drivers can message each other from a car or a ride. The inbox shows unread counts. Blocked users can't chat.
 
+## Offensive language
+
+- Text that other users read is checked against a list of English and Croatian words: chat messages, reviews, ride notes, decline and cancel reasons, car descriptions and driver bios. Both languages are always checked.
+- Slurs, sexual insults, strong swearing and clear threats are blocked; mild words are allowed. Blocked text isn't saved or sent. The writer is told that it contains language that isn't allowed and can change it.
+- Not checked: names and usernames (real surnames can look like blocked words), other languages and photos. Reports and blocks cover those.
+
 ## Notifications
 
 Notifications appear in the app (bell icon, with an unread badge) and, once the user allows it, as push notifications on the iPhone, with the unread count on the app icon. Chat messages are pushed too but don't go in the bell. Notifications are created for:
