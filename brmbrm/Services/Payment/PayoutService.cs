@@ -25,6 +25,7 @@ public class PayoutService(
     AppDbContext db,
     IPaymentProvider payments,
     NotificationService notifications,
+    AlertService alerts,
     IOptions<PayoutOptions> payoutOptions,
     TimeProvider clock,
     ILogger<PayoutService> logger)
@@ -96,7 +97,9 @@ public class PayoutService(
             .Include(p => p.Ride).ThenInclude(r => r.Car)
             .Include(p => p.Ride).ThenInclude(r => r.Driver).ThenInclude(u => u.DriverProfile)
             .Where(p => p.Status == PaymentStatus.Captured && p.TransferId == null && p.TransferDueAt <= now
-                        && p.Ride.Driver.DriverProfile!.PayoutsEnabled)
+                        && p.Ride.Driver.DriverProfile!.PayoutsEnabled
+                        // A banned driver's money waits for a person to decide.
+                        && p.Ride.Driver.BannedAt == null)
             .OrderBy(p => p.TransferDueAt)
             .Take(50)
             .ToListAsync(ct);
@@ -129,11 +132,16 @@ public class PayoutService(
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 logger.LogError(ex, "Payout for ride {RideId} failed", ride.Id);
+                if (payment.TransferFailureReason is null)
+                    alerts.Send("Driver payout failed", $"The payout for ride {ride.Id} failed and is retried every hour: {ex.Message}");
+                notifications.DiscardPending();
                 db.ChangeTracker.Clear();
                 // Try again in an hour rather than every minute.
                 await db.Payments.Where(p => p.Id == payment.Id).ExecuteUpdateAsync(s => s
                     .SetProperty(p => p.TransferFailureReason, Truncate(ex.Message, 500))
                     .SetProperty(p => p.TransferDueAt, now.AddHours(1)), ct);
+                // The rest of the list is no longer tracked, so it couldn't be saved. The next run takes it.
+                break;
             }
         }
 
@@ -146,7 +154,7 @@ public class PayoutService(
     {
         var waiting = await db.Payments
             .Where(p => p.Status == PaymentStatus.Captured && p.TransferId == null && p.TransferDueAt <= now
-                        && !p.Ride.Driver.DriverProfile!.PayoutsEnabled
+                        && !p.Ride.Driver.DriverProfile!.PayoutsEnabled && p.Ride.Driver.BannedAt == null
                         && p.Ride.Driver.DriverProfile.PayoutSetupReminderSentAt == null)
             .GroupBy(p => new { p.Ride.DriverId, p.Currency })
             .Select(g => new { g.Key.DriverId, g.Key.Currency, Amount = g.Sum(p => p.DriverAmount) })

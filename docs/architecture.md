@@ -62,6 +62,7 @@ flowchart TB
 
 - PostgreSQL through EF Core code-first migrations (`Data/Migrations`), snake_case names, enums stored as strings.
 - **Double booking is impossible at the database level**: a `btree_gist` exclusion constraint (`ex_rides_driver_no_overlap`) rejects overlapping active rides for one driver. The ride is inserted before any money moves, so the constraint is the lock.
+- **Money and the database stay in step**: captures and releases run while the ride's row is locked (`FOR UPDATE`), and a refund is saved as `RefundPending` before Stripe is asked. Every Stripe call can be repeated, so the worker can finish whatever a crash cut short.
 - **Optimistic concurrency** on rides through Postgres `xmin`, so a confirm and a cancel can't both win.
 - Every user has a `users` row plus either a `joy_riders` or a `joy_drivers` row with the same id.
 
@@ -88,7 +89,7 @@ sequenceDiagram
     API->>S: capture
     API->>DB: Confirmed + notification for rider
     D->>API: POST /rides/{id}/start, then complete
-    API->>DB: Completed, Payment.TransferDueAt = now + 15 min
+    API->>DB: Completed, Payment.TransferDueAt = booked end or now, whichever is later, + 15 min
     Note over API: RideExpiryWorker (every minute)
     API->>S: Transfer 85% to the driver's Connect account
     API->>DB: TransferId + PayoutSent notification

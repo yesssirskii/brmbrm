@@ -30,8 +30,8 @@ public class EmailDispatcher(EmailQueue queue, IEmailSender sender, ILogger<Emai
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // The address is personal data, so only the subject is logged.
-                logger.LogError(ex, "Couldn't send the email \"{Subject}\"", message.Subject);
+                // The address is personal data and what follows the colon can be a reset code, so neither is logged.
+                logger.LogError(ex, "Couldn't send the email \"{Subject}\"", message.Subject.Split(':')[0]);
             }
         }
     }

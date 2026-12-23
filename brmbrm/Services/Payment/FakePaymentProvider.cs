@@ -20,10 +20,10 @@ public class FakePaymentProvider(ILogger<FakePaymentProvider> logger) : IPayment
         return Task.FromResult<string?>(null);
     }
 
-    public Task VoidAsync(string providerPaymentId, CancellationToken ct)
+    public Task<bool> VoidAsync(string providerPaymentId, CancellationToken ct)
     {
         logger.LogInformation("Fake payment {PaymentId}: voided", providerPaymentId);
-        return Task.CompletedTask;
+        return Task.FromResult(false);
     }
 
     public Task RefundAsync(string providerPaymentId, decimal amount, CancellationToken ct)

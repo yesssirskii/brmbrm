@@ -73,7 +73,11 @@ public enum PaymentStatus
     Voided,
     Refunded,
     PartiallyRefunded,
-    Failed
+    Failed,
+    /// <summary>A full refund is saved but not confirmed by Stripe yet. The app sees it as Refunded.</summary>
+    RefundPending,
+    /// <summary>The rider disputed the charge; the driver's payout waits. The app sees it as Captured.</summary>
+    Disputed
 }
 
 public enum ReportReason

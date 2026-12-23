@@ -48,6 +48,9 @@ public class NotificationService(AppDbContext db, IPushSender pushSender, TimePr
     /// (used for chat messages). The app icon badge is set to the unread inbox count.
     /// Never throws: a failed push must not fail the request.
     /// </summary>
+    /// <summary>Forgets pushes for changes that weren't saved after all.</summary>
+    public void DiscardPending() => _pending.Clear();
+
     public async Task PushAsync(Guid userId, string title, string body, IReadOnlyDictionary<string, string> data, CancellationToken ct,
         string? threadId = null)
     {

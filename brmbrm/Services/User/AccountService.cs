@@ -41,6 +41,7 @@ public class AccountService(
         await rides.CloseOpenRidesAsync(userId, fullRefund: false, "Account deleted.", ct);
 
         var now = clock.GetUtcNow();
+        var displayName = UserNames.Display(user);
         var filesToDelete = new List<string>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
 
@@ -95,6 +96,16 @@ public class AccountService(
             .SetProperty(r => r.MeetingAddress, (string?)null)
             .SetProperty(r => r.MeetingLatitude, (double?)null)
             .SetProperty(r => r.MeetingLongitude, (double?)null), ct);
+        // Reasons they typed for cancelling or declining. The one set above ("Account deleted.") is ours.
+        await db.Rides.Where(r => r.CancelledById == userId && r.CancellationReason != "Account deleted.")
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.CancellationReason, (string?)null), ct);
+        await db.Rides.Where(r => r.DriverId == userId && r.DeclineReason != "Account deleted.")
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.DeclineReason, (string?)null), ct);
+        // Their name in the other person's inbox ("Ana K. cancelled the ride").
+        await db.Notifications
+            .Where(n => n.UserId != userId && n.Body.Contains(displayName)
+                        && db.Rides.Any(r => r.Id == n.RideId && (r.RiderId == userId || r.DriverId == userId)))
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Body, n => n.Body.Replace(displayName, "Deleted user")), ct);
         // Where they were driven to. Only for their own bookings: a rider keeps their history when the driver leaves.
         await db.Rides.Where(r => r.RiderId == userId).ExecuteUpdateAsync(s => s
             .SetProperty(r => r.DestinationAddress, (string?)null)

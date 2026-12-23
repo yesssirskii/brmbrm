@@ -21,6 +21,11 @@ namespace BrmBrm.Services;
 /// Rides left behind once their booked time is over are closed automatically (see <c>CloseOverdueAsync</c>):
 /// Confirmed but never started → Cancelled with a full refund; InProgress never completed → Completed.
 ///
+/// Money and the database can't be changed in one step, so:
+/// <list type="bullet">
+/// <item>Capturing or releasing a hold happens while the ride's row is locked (<c>LoadLockedAsync</c>), and both can be repeated.</item>
+/// <item>A refund is first saved as <see cref="PaymentStatus.RefundPending"/> and only then sent to Stripe; the worker finishes any that were cut short.</item>
+/// </list>
 /// </summary>
 public class RideService(
     AppDbContext db,
@@ -31,6 +36,7 @@ public class RideService(
     IOptions<RideOptions> rideOptions,
     IOptions<PayoutOptions> payoutOptions,
     IOptions<StripeOptions> stripeOptions,
+    AlertService alerts,
     TimeProvider clock,
     ILogger<RideService> logger)
 {
@@ -286,14 +292,15 @@ public class RideService(
 
     public async Task<RideDto> ConfirmAsync(Guid driverId, Guid rideId, CancellationToken ct)
     {
-        var ride = await LoadForUpdateAsync(rideId, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var ride = await LoadLockedAsync(rideId, ct);
         EnsureDriver(ride, driverId);
         EnsureStatus(ride, RideStatus.Requested);
         var now = clock.GetUtcNow();
         if (ride.RespondBy < now)
             throw ApiException.Conflict("This request has expired.", "request_expired");
 
-        ride.Payment!.ChargeId = await payments.CaptureAsync(ride.Payment.ProviderPaymentId!, ct);
+        ride.Payment!.ChargeId = await payments.CaptureAsync(ride.Payment.ProviderPaymentId!, CancellationToken.None);
         ride.Payment.Status = PaymentStatus.Captured;
         ride.Payment.CapturedAt = now;
 
@@ -318,13 +325,14 @@ public class RideService(
 
     public async Task<RideDto> DeclineAsync(Guid driverId, Guid rideId, string? reason, CancellationToken ct)
     {
-        var ride = await LoadForUpdateAsync(rideId, ct);
+        ContentFilter.EnsureAllowed(reason);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var ride = await LoadLockedAsync(rideId, ct);
         EnsureDriver(ride, driverId);
         EnsureStatus(ride, RideStatus.Requested);
-        ContentFilter.EnsureAllowed(reason);
         var now = clock.GetUtcNow();
 
-        await ReleasePaymentAsync(ride, now, ct);
+        await ReleasePaymentAsync(ride, now);
         ride.Status = RideStatus.Declined;
         ride.DeclinedAt = now;
         ride.DeclineReason = reason?.Trim();
@@ -337,20 +345,21 @@ public class RideService(
     public async Task<RideDto> CancelAsync(Guid userId, Guid rideId, string? reason, CancellationToken ct)
     {
         ContentFilter.EnsureAllowed(reason);
-        var ride = await LoadForUpdateAsync(rideId, ct);
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        var ride = await LoadLockedAsync(rideId, ct);
         var now = clock.GetUtcNow();
 
         if (ride.RiderId == userId)
         {
             EnsureStatus(ride, RideStatus.AwaitingPayment, RideStatus.Requested, RideStatus.Confirmed);
-            await CancelByRiderAsync(ride, now, fullRefund: false, ct);
+            await CancelByRiderAsync(ride, now, fullRefund: false);
         }
         else if (ride.DriverId == userId)
         {
             if (ride.Status == RideStatus.Requested)
                 throw ApiException.BadRequest("Use decline for ride requests.", "use_decline");
             EnsureStatus(ride, RideStatus.Confirmed);
-            await CancelByDriverAsync(ride, now, ct);
+            CancelByDriver(ride, now);
         }
         else
         {
@@ -370,21 +379,28 @@ public class RideService(
     public async Task CloseOpenRidesAsync(Guid userId, bool fullRefund, string reason, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
-        var open = await RidesWithDetails()
+        var openIds = await db.Rides
             .Where(r => (r.RiderId == userId || r.DriverId == userId)
                         && (r.Status == RideStatus.AwaitingPayment || r.Status == RideStatus.Requested || r.Status == RideStatus.Confirmed))
+            .Select(r => r.Id)
             .ToListAsync(ct);
 
-        foreach (var ride in open)
+        // Each ride is saved on its own, so a problem with one never undoes what already happened to another.
+        foreach (var rideId in openIds)
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
+            var ride = await LoadLockedAsync(rideId, ct);
+            if (ride.Status is not (RideStatus.AwaitingPayment or RideStatus.Requested or RideStatus.Confirmed))
+                continue;
+
             if (ride.RiderId == userId)
             {
-                await CancelByRiderAsync(ride, now, fullRefund, ct);
+                await CancelByRiderAsync(ride, now, fullRefund);
                 MarkCancelled(ride, userId, reason, now);
             }
             else if (ride.Status == RideStatus.Requested)
             {
-                await ReleasePaymentAsync(ride, now, ct);
+                await ReleasePaymentAsync(ride, now);
                 ride.Status = RideStatus.Declined;
                 ride.DeclinedAt = now;
                 ride.DeclineReason = reason;
@@ -394,33 +410,23 @@ public class RideService(
             else
             {
                 if (ride.Status == RideStatus.AwaitingPayment)
-                    await ReleasePaymentAsync(ride, now, ct);
+                    await ReleasePaymentAsync(ride, now);
                 else
-                    await CancelByDriverAsync(ride, now, ct);
+                    CancelByDriver(ride, now);
                 MarkCancelled(ride, userId, reason, now);
             }
+            await SaveAndSettleAsync(ride, ct);
         }
-
-        if (open.Count == 0)
-            return;
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateConcurrencyException)
-        {
-            throw ApiException.Conflict("One of your rides was just changed. Try again.", "ride_changed");
-        }
-        await notifications.SendPushesAsync(ct);
     }
 
-    private async Task CancelByRiderAsync(Ride ride, DateTimeOffset now, bool fullRefund, CancellationToken ct)
+    private async Task CancelByRiderAsync(Ride ride, DateTimeOffset now, bool fullRefund)
     {
         if (ride.Status == RideStatus.Confirmed)
         {
             var hoursBeforeStart = (ride.StartsAt - now).TotalHours;
-            if (fullRefund || hoursBeforeStart >= _options.FreeCancellationHours)
-                await RefundAsync(ride.Payment!, ride.Payment!.Amount, now, ct);
+            // Past the start and still not started by the driver: the driver didn't show up, so it's not a late cancellation.
+            if (fullRefund || hoursBeforeStart >= _options.FreeCancellationHours || now >= ride.StartsAt)
+                RequestRefund(ride.Payment!, now);
             else
                 // Late cancellation: no refund. The driver kept this time free, so they're paid as if
                 // the ride had happened, once its booked time is over.
@@ -428,7 +434,7 @@ public class RideService(
         }
         else
         {
-            await ReleasePaymentAsync(ride, now, ct);
+            await ReleasePaymentAsync(ride, now);
         }
 
         if (ride.Status != RideStatus.AwaitingPayment)
@@ -437,9 +443,9 @@ public class RideService(
     }
 
     /// <summary>Driver cancelling a confirmed ride always means a full refund for the rider.</summary>
-    private async Task CancelByDriverAsync(Ride ride, DateTimeOffset now, CancellationToken ct)
+    private void CancelByDriver(Ride ride, DateTimeOffset now)
     {
-        await RefundAsync(ride.Payment!, ride.Payment!.Amount, now, ct);
+        RequestRefund(ride.Payment!, now);
         notifications.Add(ride.RiderId, NotificationType.RideCancelled, "Ride cancelled",
             $"{UserNames.Display(ride.Driver)} had to cancel your ride on {FormatStart(ride)}. You'll get a full refund.", ride.Id);
     }
@@ -515,7 +521,9 @@ public class RideService(
     {
         ride.Status = RideStatus.Completed;
         ride.CompletedAt = now;
-        ScheduleDriverPayout(ride, now);
+        // Never before the booked end: a driver could otherwise start early, complete at once and be paid
+        // before the rider was even due to show up.
+        ScheduleDriverPayout(ride, now > ride.EndsAt ? now : ride.EndsAt);
         ride.Driver.DriverProfile!.CompletedRides++;
         if (ride.Rider.RiderProfile is not null)
             ride.Rider.RiderProfile.CompletedRides++;
@@ -638,22 +646,26 @@ public class RideService(
         var now = clock.GetUtcNow();
         var paymentCutoff = now.AddMinutes(-_options.PaymentWindowMinutes);
 
-        var stale = await db.Rides
-            .Include(r => r.Payment)
-            .Include(r => r.Car)
-            .Include(r => r.Driver).ThenInclude(u => u.DriverProfile)
+        var staleIds = await db.Rides
             .Where(r => (r.Status == RideStatus.AwaitingPayment && r.CreatedAt < paymentCutoff)
                         || (r.Status == RideStatus.Requested && r.RespondBy < now))
             .OrderBy(r => r.CreatedAt)
             .Take(100)
+            .Select(r => r.Id)
             .ToListAsync(ct);
 
-        foreach (var ride in stale)
+        foreach (var rideId in staleIds)
         {
             try
             {
+                await using var transaction = await db.Database.BeginTransactionAsync(ct);
+                var ride = await LoadLockedAsync(rideId, ct);
+                // It may have been paid, confirmed or cancelled since the list was read.
+                if (!(ride.Status == RideStatus.AwaitingPayment || (ride.Status == RideStatus.Requested && ride.RespondBy < now)))
+                    continue;
+
                 var wasRequested = ride.Status == RideStatus.Requested;
-                await ReleasePaymentAsync(ride, now, ct);
+                await ReleasePaymentAsync(ride, now);
                 ride.Status = RideStatus.Expired;
 
                 if (wasRequested)
@@ -664,20 +676,27 @@ public class RideService(
                         $"You missed a ride request for the {CarName(ride.Car)} on {FormatStart(ride)}.", ride.Id);
                 }
 
-                await db.SaveChangesAsync(ct);
+                await db.SaveChangesAsync(CancellationToken.None);
+                await transaction.CommitAsync(CancellationToken.None);
+                await notifications.SendPushesAsync(ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Failed to expire ride {RideId}", ride.Id);
+                logger.LogError(ex, "Failed to expire ride {RideId}", rideId);
+                notifications.DiscardPending();
+            }
+            finally
+            {
                 db.ChangeTracker.Clear();
             }
         }
 
         var overdue = await CloseOverdueAsync(now, ct);
+        await RetryRefundsAsync(now, ct);
         await RemindDriversAsync(now, ct);
 
         await notifications.SendPushesAsync(ct);
-        return stale.Count + overdue;
+        return staleIds.Count + overdue;
     }
 
     /// <summary>
@@ -691,20 +710,22 @@ public class RideService(
     private async Task<int> CloseOverdueAsync(DateTimeOffset now, CancellationToken ct)
     {
         var completeBefore = now.AddMinutes(-_options.AutoCompleteAfterMinutes);
-        var overdue = await RidesWithDetails()
+        var overdueIds = await db.Rides
             .Where(r => (r.Status == RideStatus.Confirmed && r.EndsAt <= now)
                         || (r.Status == RideStatus.InProgress && r.EndsAt <= completeBefore))
             .OrderBy(r => r.EndsAt)
             .Take(100)
+            .Select(r => r.Id)
             .ToListAsync(ct);
 
-        foreach (var ride in overdue)
+        foreach (var rideId in overdueIds)
         {
             try
             {
+                var ride = await LoadForUpdateAsync(rideId, ct);
                 if (ride.Status == RideStatus.Confirmed)
                 {
-                    await RefundAsync(ride.Payment!, ride.Payment!.Amount, now, ct);
+                    RequestRefund(ride.Payment!, now);
                     ride.Status = RideStatus.Cancelled;
                     ride.CancelledAt = now;
                     ride.CancellationReason = "Not started before the booked time ended.";
@@ -713,21 +734,25 @@ public class RideService(
                     notifications.Add(ride.DriverId, NotificationType.RideCancelled, "Ride closed",
                         $"You didn't start the ride on {FormatStart(ride)}, so it was closed and {UserNames.Display(ride.Rider)} got a full refund.", ride.Id);
                 }
-                else
+                else if (ride.Status == RideStatus.InProgress)
                 {
                     MarkCompleted(ride, now);
                 }
 
-                await db.SaveChangesAsync(ct);
+                await SaveAndSettleAsync(ride, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Failed to close overdue ride {RideId}", ride.Id);
+                logger.LogError(ex, "Failed to close overdue ride {RideId}", rideId);
+                notifications.DiscardPending();
+            }
+            finally
+            {
                 db.ChangeTracker.Clear();
             }
         }
 
-        return overdue.Count;
+        return overdueIds.Count;
     }
 
     /// <summary>Nudges drivers whose requests are about to expire. Each ride gets one reminder.</summary>
@@ -785,11 +810,12 @@ public class RideService(
         }
     }
 
+    // Measured from the rounded base, like Explore: an exact distance would let anyone work out the driver's address.
     private static void EnsureWithinServiceArea(DriverProfile driver, double latitude, double longitude)
     {
         if (driver.BaseLatitude is null || driver.BaseLongitude is null)
             throw ApiException.Conflict("This driver doesn't offer pickups yet. Choose another meeting option.", "driver_has_no_location");
-        var distance = Geo.DistanceKm(driver.BaseLatitude.Value, driver.BaseLongitude.Value, latitude, longitude);
+        var distance = Geo.DistanceKm(Geo.Approximate(driver.BaseLatitude.Value), Geo.Approximate(driver.BaseLongitude.Value), latitude, longitude);
         if (distance > driver.ServiceRadiusKm)
             throw ApiException.BadRequest(
                 $"That's {distance:0.#} km from the driver, who only picks up within {driver.ServiceRadiusKm} km.", "outside_service_area");
@@ -824,30 +850,146 @@ public class RideService(
     /// </summary>
     private void ScheduleDriverPayout(Ride ride, DateTimeOffset from)
     {
-        if (ride.Payment is not { Status: PaymentStatus.Captured, TransferId: null } payment || payment.DriverAmount <= 0)
+        if (ride.Payment is not { Status: PaymentStatus.Captured or PaymentStatus.Disputed, TransferId: null } payment || payment.DriverAmount <= 0)
             return;
         payment.TransferDueAt = from.AddMinutes(_payouts.TransferDelayMinutes);
     }
 
-    /// <summary>Releases the hold on the rider's card for a ride that never got confirmed.</summary>
-    private async Task ReleasePaymentAsync(Ride ride, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// Releases the hold on the rider's card for a ride that never got confirmed. If the money turns out to be
+    /// taken already (a confirm that was cut off before it was saved), the provider refunds it instead.
+    /// Call it with the ride's row locked.
+    /// </summary>
+    private async Task ReleasePaymentAsync(Ride ride, DateTimeOffset now)
     {
         var payment = ride.Payment;
         if (payment?.ProviderPaymentId is null || payment.Status is not (PaymentStatus.Pending or PaymentStatus.Authorized))
             return;
-        await payments.VoidAsync(payment.ProviderPaymentId, ct);
-        payment.Status = PaymentStatus.Voided;
+        if (await payments.VoidAsync(payment.ProviderPaymentId, CancellationToken.None))
+        {
+            payment.Status = PaymentStatus.Refunded;
+            payment.RefundedAmount = payment.Amount;
+            payment.RefundedAt = now;
+            logger.LogWarning("Payment for ride {RideId} was already taken when it was released, so it was refunded", ride.Id);
+        }
+        else
+        {
+            payment.Status = PaymentStatus.Voided;
+        }
         payment.UpdatedAt = now;
     }
 
-    private async Task RefundAsync(Payment payment, decimal amount, DateTimeOffset now, CancellationToken ct)
+    /// <summary>
+    /// Marks everything that's left of the payment for refund. No money moves here: <see cref="SettleRefundAsync"/>
+    /// does that once this is saved, so a crash or a dropped connection can't lose the refund.
+    /// </summary>
+    private static void RequestRefund(Payment payment, DateTimeOffset now)
     {
-        if (payment.ProviderPaymentId is null || payment.Status != PaymentStatus.Captured || amount <= 0)
+        if (payment.ProviderPaymentId is null || payment.Status is not (PaymentStatus.Captured or PaymentStatus.PartiallyRefunded))
             return;
-        await payments.RefundAsync(payment.ProviderPaymentId, amount, ct);
-        payment.RefundedAmount += amount;
-        payment.Status = payment.RefundedAmount >= payment.Amount ? PaymentStatus.Refunded : PaymentStatus.PartiallyRefunded;
-        payment.RefundedAt = now;
+        payment.Status = PaymentStatus.RefundPending;
+        payment.TransferDueAt = null;
+        payment.FailureReason = null;
+        payment.UpdatedAt = now;
+    }
+
+    /// <summary>Sends a saved refund to the provider. A failure never reaches the caller: the worker tries again.</summary>
+    private async Task SettleRefundAsync(Payment payment)
+    {
+        var now = clock.GetUtcNow();
+        try
+        {
+            await payments.RefundAsync(payment.ProviderPaymentId!, payment.Amount - payment.RefundedAmount, CancellationToken.None);
+            payment.Status = PaymentStatus.Refunded;
+            payment.RefundedAmount = payment.Amount;
+            payment.RefundedAt = now;
+            payment.FailureReason = null;
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Refund for ride {RideId} failed, it will be tried again", payment.RideId);
+            if (payment.FailureReason is null)
+                alerts.Send("Refund failed", $"The refund for ride {payment.RideId} failed and is being retried: {ex.Message}");
+            payment.FailureReason = ex.Message.Length <= 500 ? ex.Message : ex.Message[..500];
+        }
+        payment.UpdatedAt = now;
+        await db.SaveChangesAsync(CancellationToken.None);
+    }
+
+    /// <summary>Finishes refunds that failed or were cut short (e.g. by a restart) at least five minutes ago.</summary>
+    private async Task RetryRefundsAsync(DateTimeOffset now, CancellationToken ct)
+    {
+        var retryBefore = now.AddMinutes(-5);
+        var pending = await db.Payments
+            .Where(p => p.Status == PaymentStatus.RefundPending && p.UpdatedAt <= retryBefore)
+            .OrderBy(p => p.UpdatedAt)
+            .Take(50)
+            .ToListAsync(ct);
+        foreach (var payment in pending)
+            await SettleRefundAsync(payment);
+    }
+
+    /// <summary>
+    /// Stripe says (part of) a charge was refunded. Usually that's our own refund; when someone refunded it in
+    /// the Stripe dashboard, this is what stops the driver from being paid for it.
+    /// </summary>
+    public async Task RecordRefundAsync(string providerPaymentId, decimal refundedAmount, CancellationToken ct)
+    {
+        var payment = await LoadPaymentLockedAsync(providerPaymentId, ct);
+        if (payment is null || payment.CapturedAt is null || refundedAmount <= payment.RefundedAmount)
+            return;
+
+        payment.RefundedAmount = Math.Min(refundedAmount, payment.Amount);
+        payment.RefundedAt = clock.GetUtcNow();
+        // A full refund that's still on its way stays pending until the rest is refunded too.
+        if (payment.RefundedAmount >= payment.Amount)
+            payment.Status = PaymentStatus.Refunded;
+        else if (payment.Status != PaymentStatus.RefundPending)
+            payment.Status = PaymentStatus.PartiallyRefunded;
+        await db.SaveChangesAsync(CancellationToken.None);
+        await db.Database.CommitTransactionAsync(CancellationToken.None);
+
+        if (payment.TransferId is not null)
+            alerts.Send("Refund after payout", $"Ride {payment.RideId} was refunded after the driver was paid. Reverse the transfer in Stripe if needed.");
+        else if (payment.Status == PaymentStatus.PartiallyRefunded)
+            alerts.Send("Partial refund", $"Ride {payment.RideId} was partly refunded in Stripe. The driver won't be paid automatically; send their share by hand.");
+    }
+
+    /// <summary>A rider disputed the charge with their bank: hold the driver's payout until it's decided.</summary>
+    public async Task RecordDisputeAsync(string providerPaymentId, bool closed, bool won, CancellationToken ct)
+    {
+        var payment = await LoadPaymentLockedAsync(providerPaymentId, ct);
+        if (payment is null)
+            return;
+
+        if (!closed)
+        {
+            if (payment.Status == PaymentStatus.Captured)
+                payment.Status = PaymentStatus.Disputed;
+            alerts.Send("Payment disputed", $"The rider disputed the payment for ride {payment.RideId}. Answer it in Stripe." +
+                (payment.TransferId is null ? " The driver's payout is on hold." : " The driver was already paid."));
+        }
+        else if (won && payment.Status == PaymentStatus.Disputed)
+        {
+            payment.Status = PaymentStatus.Captured;
+            // Cancelled with a refund while the dispute was open: the rider still gets that refund.
+            if (payment.Ride.Status == RideStatus.Cancelled && payment.TransferDueAt is null)
+                RequestRefund(payment, clock.GetUtcNow());
+        }
+        await db.SaveChangesAsync(CancellationToken.None);
+        await db.Database.CommitTransactionAsync(CancellationToken.None);
+    }
+
+    /// <summary>Starts a transaction and locks the payment's ride, so this can't cross a confirm, cancel or payout.</summary>
+    private async Task<Payment?> LoadPaymentLockedAsync(string providerPaymentId, CancellationToken ct)
+    {
+        await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync(
+            $"SELECT 1 FROM rides WHERE id IN (SELECT ride_id FROM payments WHERE provider_payment_id = {providerPaymentId}) FOR UPDATE", ct);
+        var payment = await db.Payments.Include(p => p.Ride).FirstOrDefaultAsync(p => p.ProviderPaymentId == providerPaymentId, ct);
+        if (payment is null)
+            logger.LogWarning("Payment webhook for unknown payment {PaymentId}", providerPaymentId);
+        return payment;
     }
 
     private static (double Average, int Count) AddRating(double average, int count, int rating) =>
@@ -865,18 +1007,42 @@ public class RideService(
     private async Task<Ride> LoadForUpdateAsync(Guid rideId, CancellationToken ct) =>
         await RidesWithDetails().FirstOrDefaultAsync(r => r.Id == rideId, ct) ?? throw ApiException.NotFound("Ride");
 
+    /// <summary>
+    /// Loads the ride and locks its row until the caller's transaction ends. Anything else that wants to change
+    /// the ride waits, so what we do with the money and what we save always belong together.
+    /// </summary>
+    private async Task<Ride> LoadLockedAsync(Guid rideId, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM rides WHERE id = {rideId} FOR UPDATE", ct);
+        return await LoadForUpdateAsync(rideId, ct);
+    }
+
     private async Task<RideDto> SaveAndReturnAsync(Ride ride, Guid viewerId, CancellationToken ct)
+    {
+        await SaveAndSettleAsync(ride, ct);
+        return RideDto.From(ride, viewerId, _options.FreeCancellationHours);
+    }
+
+    /// <summary>
+    /// Saves the ride, then sends its refund if it has one, then the pushes. The save ignores a dropped
+    /// connection, because money may already have moved.
+    /// </summary>
+    private async Task SaveAndSettleAsync(Ride ride, CancellationToken ct)
     {
         try
         {
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(CancellationToken.None);
         }
         catch (DbUpdateConcurrencyException)
         {
             throw ApiException.Conflict("This ride was just changed by someone else. Refresh and try again.", "ride_changed");
         }
+        if (db.Database.CurrentTransaction is { } transaction)
+            await transaction.CommitAsync(CancellationToken.None);
+
+        if (ride.Payment is { Status: PaymentStatus.RefundPending } payment)
+            await SettleRefundAsync(payment);
         await notifications.SendPushesAsync(ct);
-        return RideDto.From(ride, viewerId, _options.FreeCancellationHours);
     }
 
     private static void EnsureDriver(Ride ride, Guid driverId)

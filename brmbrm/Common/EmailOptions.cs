@@ -21,4 +21,7 @@ public class EmailOptions
     /// When it's empty, the design built into AuthService is sent.
     /// </summary>
     public string? PasswordResetTemplateId { get; set; }
+
+    /// <summary>Where alerts about failed refunds, failed payouts and disputes go. When it's empty, they're only logged.</summary>
+    public string? AlertTo { get; set; }
 }

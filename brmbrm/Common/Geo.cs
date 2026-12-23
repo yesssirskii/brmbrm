@@ -2,6 +2,12 @@ namespace BrmBrm.Common;
 
 public static class Geo
 {
+    /// <summary>
+    /// A coordinate rounded to about a kilometre. Anything riders see about where a driver starts from must be
+    /// based on this: a few exact distances are enough to work out an address.
+    /// </summary>
+    public static double Approximate(double coordinate) => Math.Round(coordinate, 2);
+
     private const double EarthRadiusKm = 6371.0;
 
     /// <summary>Great-circle distance between two points in kilometres (haversine formula).</summary>

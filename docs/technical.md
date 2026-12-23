@@ -61,7 +61,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `Payouts` | `CommissionPercent` 15, `TransferDelayMinutes` 15 | `PayoutOptions` |
 | `AppleMaps` | `TeamId`, `KeyId`, `PrivateKey` (the Maps key's .p8 text; `\n` escapes are fine) | Not set → `FakeRouteService` (straight line × 1.3 at 60 km/h) |
 | `Apns` | `TeamId`, `KeyId`, `PrivateKey` (the APNs key's .p8 text), `BundleId` (`net.joyridr-ios`) | Not set → `LoggingPushSender` |
-| `Email` | `ResendApiKey`, `From`, `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
+| `Email` | `ResendApiKey`, `From`, `AlertTo` (gets an email when a refund or payout fails or a payment is disputed; empty = only logged), `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
 | `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | Both on in Development and Dev; Production migrates and never seeds |
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
 | `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |
@@ -108,7 +108,9 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 - `POST /api/rides` inserts the ride, then creates a PaymentIntent with `capture_method=manual` (idempotency key `ride-{id}-authorize`).
 - The app shows Stripe's PaymentSheet (`GET …/payment-sheet`), then calls `POST …/payment/sync`. The webhook does the same on the server, so either path moves the ride to Requested.
 - Confirm → capture. Decline / expiry / rider cancel before confirm → cancel the intent. Cancellation after capture → refund (full or none, see functional docs).
-- Webhook events: `payment_intent.amount_capturable_updated`, `payment_intent.payment_failed`, `payment_intent.canceled`, signed with `Stripe__WebhookSecret`.
+- **Refunds** are saved as `RefundPending` first and then sent to Stripe; `RideExpiryWorker` retries unfinished ones after 5 minutes. `RefundPending` and `Disputed` are internal: the API shows them as `refunded` and `captured`, because installed apps can't read new values.
+- Captures and releases happen with the ride's row locked and can be repeated. Releasing a payment that turns out to be captured refunds it.
+- Webhook events: `payment_intent.amount_capturable_updated`, `payment_intent.payment_failed`, `payment_intent.canceled`, `charge.refunded`, `charge.dispute.created`, `charge.dispute.closed` (the last three stop the driver's payout after a dashboard refund or during a dispute), signed with `Stripe__WebhookSecret`.
 - PaymentIntents carry `transfer_group = ride-{id}`; capture stores the charge id on `Payment.ChargeId`.
 - Both webhooks ignore (with a 200 and a warning in the log) events whose `livemode` doesn't match the secret key's mode, so a test endpoint pointed at the production host, or the reverse, can't move rides or accounts.
 
@@ -117,7 +119,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 - **Model**: Connect *separate charges and transfers* to driver accounts created with **Accounts v2** (Stripe blocks v1 account creation for new Connect platforms). The rider's money lands in BrmBrm's balance; the driver's share is moved with a Transfer.
 - **Split**: when a payment is created, `RidePricing.Split` stores `PlatformFeeAmount` (15%, rounded to cents) and `DriverAmount` (the rest) on `Payment`, so fee + share always equals the price.
 - **Onboarding**: `POST /api/drivers/me/payouts/onboarding-link` creates the driver's account if needed (`POST /v2/core/accounts`: `recipient` configuration with `stripe_balance.stripe_transfers`, Express dashboard, individual in `MerchantCountryCode`, EUR, BrmBrm as fee and loss collector) and returns a hosted v2 Account Link (`account_onboarding`). Its return/refresh URLs are API endpoints that redirect to `brmbrm://payouts`, so the app's `ASWebAuthenticationSession` closes itself. `account.updated` and `capability.updated` on the Connect webhook (signed with `Stripe__ConnectWebhookSecret`) set `DriverProfile.PayoutsEnabled` from the v1 account's `payouts_enabled` (v2 accounts send `capability.updated`, not always `account.updated`); the status is also refreshed whenever the driver opens Payouts.
-- **When**: `Payment.TransferDueAt` = completion + `TransferDelayMinutes`, or the booked end for a late rider cancellation. Refunded payments never get one.
+- **When**: `Payment.TransferDueAt` = completion or the booked end, whichever is later, + `TransferDelayMinutes`; the same from the booked end for a late rider cancellation. Banned drivers are skipped. Refunded payments never get one.
 - **Worker**: `PayoutService.ProcessDueTransfersAsync` (every minute, from `RideExpiryWorker`) transfers due, captured, untransferred payments to drivers with `PayoutsEnabled` (`source_transaction` = the charge, idempotency key `ride-{id}-transfer`), then notifies `PayoutSent`. A failure stores `TransferFailureReason` and retries an hour later. Drivers without payouts get one `PayoutSetupNeeded` reminder per waiting period; their payouts go out once setup is done. Booking isn't blocked for drivers without payouts.
 - **Stripe setup**: Connect enabled; a webhook endpoint `…/api/payments/stripe/connect-webhook` listening to **Connected accounts** with `account.updated` and `capability.updated`, its signing secret in `Stripe__ConnectWebhookSecret`. Accounts v2 needs no extra switch.
 - **v1 calls kept**: status (`GET /v1/accounts`), Express dashboard login links and transfers are v1 and work with v2 accounts. Older accounts created with v1 keep working.
@@ -147,7 +149,11 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 
 ```bash
 dotnet test
+# with the database tests (they create and drop their own databases on this server):
+BRMBRM_TEST_DB="Host=localhost;Port=5432;Username=postgres" dotnet test
 ```
+
+`MoneyFlowTests` and `PrivacyTests` run the real services and Stripe provider against Postgres and a stubbed Stripe. Without `BRMBRM_TEST_DB` they're skipped; CI always runs them.
 
 xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status, the APNs sender (hosts, headers, payload, rejected tokens) and the startup configuration checks. GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
 
@@ -176,7 +182,7 @@ Live keys go only on Production; Dev keeps test keys, because its database holds
 1. Activate the live account (business details, OIB, IBAN, 2-step login) and fill in the public details: statement descriptor `BRMBRM`, support contact, website `https://brmbrmapp.com` with terms, privacy and cancellation pages.
 2. Connect (live): platform profile (marketplace), separate charges and transfers, BrmBrm responsible for fees and losses; branding (name, icon, colour).
 3. Keys: `pk_live_…` and `sk_live_…`, or a restricted `rk_live_…` with write access to PaymentIntents, Refunds, Transfers, Accounts (v1 and v2) and Account Links, read on Charges. Paste them only into Railway.
-4. Webhooks (live): `https://api.brmbrmapp.com/api/payments/stripe/webhook` on **Your account** with the three `payment_intent.*` events above → `Stripe__WebhookSecret`; `https://api.brmbrmapp.com/api/payments/stripe/connect-webhook` on **Connected accounts** with `account.updated` and `capability.updated` → `Stripe__ConnectWebhookSecret`.
+4. Webhooks (live): `https://api.brmbrmapp.com/api/payments/stripe/webhook` on **Your account** with the six events above, payload format Snapshot → `Stripe__WebhookSecret`; `https://api.brmbrmapp.com/api/payments/stripe/connect-webhook` on **Connected accounts** with `account.updated` and `capability.updated` → `Stripe__ConnectWebhookSecret`.
 5. Payment methods (live): cards and Apple Pay on.
 6. Apple Pay: in live mode open Settings › Payment methods › Apple Pay › iOS certificates. If `merchant.org.joyridr` is listed with a valid certificate, nothing more is needed. Otherwise add it, upload Stripe's CSR under the merchant id's *Apple Pay Payment Processing Certificate* in the Apple Developer portal, and upload the `.cer` back to Stripe. Note its expiry (about 25 months).
 7. Before the first real rider: one live ride with your own card (book, confirm, complete, transfer to a real driver account), one refund, and both webhooks showing 2xx deliveries.

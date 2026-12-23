@@ -17,6 +17,7 @@ public class StartupConfigCheckTests
         ["AppleMaps:TeamId"] = "T", ["AppleMaps:KeyId"] = "K", ["AppleMaps:PrivateKey"] = "P",
         ["Email:ResendApiKey"] = "re_abc",
         ["Email:From"] = "BrmBrm <hello@brmbrmapp.com>",
+        ["Email:AlertTo"] = "team@example.test",
     };
 
     private static StartupConfigCheck.Result Check(Dictionary<string, string?> settings, string environment = "Production") =>

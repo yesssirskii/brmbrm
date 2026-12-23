@@ -98,7 +98,7 @@ public record EarningsDto(decimal Price, decimal PlatformFee, decimal DriverAmou
         var status = p switch
         {
             { TransferId: not null } => PayoutStatus.Sent,
-            { Status: PaymentStatus.Voided or PaymentStatus.Failed or PaymentStatus.Refunded } => PayoutStatus.None,
+            { Status: PaymentStatus.Voided or PaymentStatus.Failed or PaymentStatus.Refunded or PaymentStatus.RefundPending } => PayoutStatus.None,
             { TransferDueAt: null } when Ride.FinishedStatuses.Contains(r.Status) => PayoutStatus.None,
             { TransferDueAt: null } => PayoutStatus.NotDue,
             _ when r.Driver.DriverProfile is { PayoutsEnabled: false } => PayoutStatus.WaitingForSetup,
@@ -112,7 +112,16 @@ public record EarningsDto(decimal Price, decimal PlatformFee, decimal DriverAmou
 public record RideParticipantDto(Guid Id, string DisplayName, string? AvatarUrl, double RatingAverage, int RatingCount, string? PhoneNumber);
 
 /// <summary><see cref="ClientSecret"/> is only set right after booking, when a real payment provider needs the app to finish paying.</summary>
-public record PaymentDto(PaymentStatus Status, decimal Amount, decimal RefundedAmount, string Currency, string? ClientSecret);
+public record PaymentDto(PaymentStatus Status, decimal Amount, decimal RefundedAmount, string Currency, string? ClientSecret)
+{
+    // Installed apps can't read a status they don't know, so the internal ones never leave the API.
+    public static PaymentDto From(Payment p, string? clientSecret) => p.Status switch
+    {
+        PaymentStatus.RefundPending => new(PaymentStatus.Refunded, p.Amount, p.Amount, p.Currency, clientSecret),
+        PaymentStatus.Disputed => new(PaymentStatus.Captured, p.Amount, p.RefundedAmount, p.Currency, clientSecret),
+        _ => new(p.Status, p.Amount, p.RefundedAmount, p.Currency, clientSecret),
+    };
+}
 
 /// <summary>
 /// Everything the app needs to show Stripe's payment sheet (cards and Apple Pay) for one ride.
@@ -186,7 +195,7 @@ public record RideDto(
             r.RiderNote, r.Price, r.Currency, r.StartsAt.AddHours(-freeCancellationHours), r.RespondBy, r.CreatedAt, r.ConfirmedAt, r.DeclinedAt, r.DeclineReason,
             r.CancelledAt, r.CancelledById is null ? null : r.CancelledById == viewerId, r.CancellationReason,
             r.StartedAt, r.CompletedAt,
-            r.Payment is null ? null : new PaymentDto(r.Payment.Status, r.Payment.Amount, r.Payment.RefundedAmount, r.Payment.Currency, clientSecret),
+            r.Payment is null ? null : PaymentDto.From(r.Payment, clientSecret),
             r.DriverId == viewerId ? EarningsDto.From(r) : null,
             CanReview: r.Status == RideStatus.Completed && r.Reviews.All(rev => rev.AuthorId != viewerId));
     }

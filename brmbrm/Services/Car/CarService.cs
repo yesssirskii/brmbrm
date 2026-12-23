@@ -19,7 +19,7 @@ public class CarService(AppDbContext db, IFileStorage storage, AvailabilityServi
         var radiusKm = Math.Clamp(q.RadiusKm, 1, 200);
         var page = Math.Max(q.Page, 1);
         var pageSize = Math.Clamp(q.PageSize, 1, 50);
-        var (minLat, maxLat, minLng, maxLng) = Geo.BoundingBox(q.Latitude, q.Longitude, radiusKm);
+        var (minLat, maxLat, minLng, maxLng) = Geo.BoundingBox(q.Latitude, q.Longitude, radiusKm + 2); // room for the rounding below
 
         var query = db.Cars
             .Where(c => c.Status == CarStatus.Approved && c.IsActive && c.DeletedAt == null)
@@ -45,7 +45,8 @@ public class CarService(AppDbContext db, IFileStorage storage, AvailabilityServi
             .ToListAsync(ct);
 
         var results = candidates
-            .Select(c => (Car: c, Distance: Geo.DistanceKm(q.Latitude, q.Longitude, c.Driver.BaseLatitude!.Value, c.Driver.BaseLongitude!.Value)))
+            .Select(c => (Car: c, Distance: Geo.DistanceKm(q.Latitude, q.Longitude,
+                Geo.Approximate(c.Driver.BaseLatitude!.Value), Geo.Approximate(c.Driver.BaseLongitude!.Value))))
             .Where(x => x.Distance <= radiusKm)
             .OrderBy(x => x.Distance)
             .ToList();
@@ -58,8 +59,8 @@ public class CarService(AppDbContext db, IFileStorage storage, AvailabilityServi
                 CarSummaryDto.From(x.Car),
                 DriverSummaryDto.From(x.Car.Driver),
                 Math.Round(x.Distance, 1),
-                Math.Round(x.Car.Driver.BaseLatitude!.Value, 2),
-                Math.Round(x.Car.Driver.BaseLongitude!.Value, 2),
+                Geo.Approximate(x.Car.Driver.BaseLatitude!.Value),
+                Geo.Approximate(x.Car.Driver.BaseLongitude!.Value),
                 driverAvailability[x.Car.DriverId].IsAvailableToday,
                 driverAvailability[x.Car.DriverId].NextAvailableAt))
             .ToList();

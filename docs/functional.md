@@ -35,7 +35,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 ## Finding and booking a ride
 
-1. **Explore** shows cars near the rider, nearest first, with a green dot when the driver still has a free slot today and "Available tomorrow 10:00"-style hints otherwise. Cars without a price per km are marked "Joyrides only". Exact driver addresses are never shown here.
+1. **Explore** shows cars near the rider, nearest first, with a green dot when the driver still has a free slot today and "Available tomorrow 10:00"-style hints otherwise. Cars without a price per km are marked "Joyrides only". Exact driver addresses are never shown here, and distances are measured from the driver's approximate area (about 1 km).
    The rider can search around **their location** or **a place they choose** on a map (a town or address), within 10, 30, 50 or 100 km. Distances are measured from there. The app remembers the chosen place until the rider changes it or logs out, and doesn't ask for the phone's location while one is chosen.
 2. The rider opens a car, sees its details and the driver, and taps to book.
 3. **New ride**: at the top the rider picks the **ride type** (only shown when the car has a price per km; otherwise a note says the car only has joyrides available):
@@ -66,7 +66,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 | Cancelled | Cancelled by the rider, the driver or the system. |
 
 - Drivers get a reminder before a request expires.
-- A confirmed ride that the driver never starts is cancelled after its booked end and the rider is refunded in full.
+- A confirmed ride that the driver never starts is cancelled after its booked end and the rider is refunded in full. The rider doesn't have to wait: once the start time has passed and the driver hasn't started the ride, cancelling gives a full refund. (A driver whose rider doesn't show up should start the ride, so it isn't treated as a driver no-show.)
 
 ## Cancellation and refunds
 
@@ -78,8 +78,8 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 ## Payouts
 
 - BrmBrm keeps a **15% commission** of every charged ride. Stripe's card fee comes out of BrmBrm's part. The driver gets the rest.
-- The driver's share is sent to their Stripe payout account **15 minutes after the ride is completed**. For a late rider cancellation (no refund), it's sent when the ride would have ended. Stripe then pays it to the driver's bank on its normal schedule.
-- Refunded rides have no payout.
+- The driver's share is sent to their Stripe payout account **15 minutes after the ride is completed**, but never before its booked end. For a late rider cancellation (no refund), it's sent when the ride would have ended. Stripe then pays it to the driver's bank on its normal schedule.
+- Refunded rides have no payout. A disputed payment holds the payout until the dispute is decided, a partly refunded one has to be paid out by hand, and a banned driver isn't paid automatically.
 - If the driver hasn't finished payout setup yet, the payout waits and the driver is reminded; it's sent once setup is done.
 - Drivers see each ride's price, BrmBrm fee, their share and the payout status in the ride details, and a list of payouts with totals in Profile › Payouts (with a link to their Stripe dashboard).
 
