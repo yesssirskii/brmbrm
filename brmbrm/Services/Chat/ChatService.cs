@@ -130,6 +130,7 @@ public class ChatService(AppDbContext db, NotificationService notifications, Tim
         var otherUser = conversation.RiderId == userId ? conversation.Driver : conversation.Rider;
         if (!otherUser.IsActive || await BlockService.AnyBetweenAsync(db, conversation.RiderId, conversation.DriverId, ct))
             throw BlockService.Blocked("You can't message this person.");
+        ContentFilter.EnsureAllowed(text);
 
         var now = clock.GetUtcNow();
         var message = new ChatMessage { ConversationId = conversation.Id, SenderId = userId, Body = text, CreatedAt = now };

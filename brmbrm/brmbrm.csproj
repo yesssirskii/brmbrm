@@ -28,6 +28,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <!-- The word list of ContentFilter -->
+        <EmbeddedResource Include="Common/ContentFilter.txt" LogicalName="BrmBrm.Common.ContentFilter.txt" />
+    </ItemGroup>
+
+    <ItemGroup>
         <InternalsVisibleTo Include="brmbrm.Tests" />
     </ItemGroup>
 

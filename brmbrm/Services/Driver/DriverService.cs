@@ -20,6 +20,7 @@ public class DriverService(AppDbContext db)
             throw ApiException.BadRequest("Send both baseLatitude and baseLongitude, or neither.", "invalid_location");
 
         var profile = await LoadProfileAsync(driverId, ct);
+        ContentFilter.EnsureAllowed(request.Bio, profile.Bio);
         profile.Bio = request.Bio?.Trim();
         profile.City = request.City?.Trim();
         profile.BaseLatitude = request.BaseLatitude;
