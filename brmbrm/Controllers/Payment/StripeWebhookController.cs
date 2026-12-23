@@ -10,7 +10,7 @@ namespace BrmBrm.Controllers;
 /// <summary>
 /// Stripe calls this when a payment changes. Every request is checked against the webhook's signing
 /// secret, so nobody else can mark a ride as paid. Set the endpoint up in the Stripe dashboard
-/// (Developers › Webhooks) with the payment_intent.* events below.
+/// (Developers › Webhooks) with the events below.
 /// </summary>
 [Route("api/payments/stripe/webhook")]
 [AllowAnonymous]
@@ -24,6 +24,7 @@ public class StripeWebhookController(RideService rides, IOptions<StripeOptions> 
         "payment_intent.payment_failed",            // card declined: remember why, the rider can retry
         "payment_intent.canceled",
     ];
+    // Also handled: charge.refunded, charge.dispute.created and charge.dispute.closed (they hold back the driver's payout).
 
     [HttpPost]
     public async Task<IActionResult> Receive(CancellationToken ct)
@@ -58,6 +59,10 @@ public class StripeWebhookController(RideService rides, IOptions<StripeOptions> 
 
         if (HandledEvents.Contains(stripeEvent.Type) && stripeEvent.Data.Object is PaymentIntent intent)
             await rides.SyncPaymentByProviderIdAsync(intent.Id, ct);
+        else if (stripeEvent is { Type: "charge.refunded", Data.Object: Charge { PaymentIntentId: { } refundedId } charge })
+            await rides.RecordRefundAsync(refundedId, charge.AmountRefunded / 100m, ct);
+        else if (stripeEvent is { Type: "charge.dispute.created" or "charge.dispute.closed", Data.Object: Dispute { PaymentIntentId: { } disputedId } dispute })
+            await rides.RecordDisputeAsync(disputedId, closed: stripeEvent.Type == "charge.dispute.closed", won: dispute.Status == "won", ct);
 
         // 200 for everything else too, so Stripe doesn't keep retrying events we don't use.
         return Ok();

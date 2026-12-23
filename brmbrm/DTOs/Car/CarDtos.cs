@@ -95,7 +95,7 @@ public record UpsertCarRequest(
     [MaxLength(2000)] string? Description,
     [MaxLength(20)] string? LicensePlate,
     [Range(1.0, 100000.0)] decimal PricePerHour,
-    [RegularExpression("^[A-Z]{3}$")] string? Currency,
+    [RegularExpression("^EUR$", ErrorMessage = "Prices are in EUR.")] string? Currency,
     bool IsActive = true,
     // Destination rides only; null turns them off for this car.
     [Range(0.1, 100.0)] decimal? PricePerKm = null);

@@ -16,6 +16,9 @@ public class StripePaymentProvider(IStripeClient stripe, IOptions<StripeOptions>
 {
     public string Name => "stripe";
 
+    /// <summary>Stripe's error code when a payment isn't in a state that allows the call, e.g. capturing it twice.</summary>
+    private const string UnexpectedState = "payment_intent_unexpected_state";
+
     private readonly PaymentIntentService _intents = new(stripe);
     private readonly RefundService _refunds = new(stripe);
     private readonly Stripe.AccountService _accounts = new(stripe);
@@ -48,33 +51,64 @@ public class StripePaymentProvider(IStripeClient stripe, IOptions<StripeOptions>
     public async Task<string?> CaptureAsync(string providerPaymentId, CancellationToken ct)
     {
         if (IsFake(providerPaymentId)) return null;
-        var intent = await _intents.CaptureAsync(providerPaymentId, cancellationToken: ct);
+        PaymentIntent intent;
+        try
+        {
+            intent = await _intents.CaptureAsync(providerPaymentId, cancellationToken: ct);
+        }
+        catch (StripeException ex) when (ex.StripeError?.Code == UnexpectedState)
+        {
+            intent = await _intents.GetAsync(providerPaymentId, cancellationToken: ct);
+            if (intent.Status == "canceled")
+                throw ApiException.Conflict("The rider's payment is no longer held, so this ride can't be confirmed.", "payment_not_held");
+            // Taken by an earlier try whose answer never reached us.
+            if (intent.Status != "succeeded")
+                throw;
+        }
         logger.LogInformation("Stripe payment {PaymentId} captured", providerPaymentId);
         return intent.LatestChargeId;
     }
 
-    public async Task VoidAsync(string providerPaymentId, CancellationToken ct)
+    public async Task<bool> VoidAsync(string providerPaymentId, CancellationToken ct)
     {
-        if (IsFake(providerPaymentId)) return;
+        if (IsFake(providerPaymentId)) return false;
         try
         {
             await _intents.CancelAsync(providerPaymentId, cancellationToken: ct);
             logger.LogInformation("Stripe payment {PaymentId} canceled", providerPaymentId);
+            return false;
         }
-        catch (StripeException ex) when (ex.StripeError?.PaymentIntent?.Status == "canceled")
+        catch (StripeException ex) when (ex.StripeError?.Code == UnexpectedState)
         {
-            // Already released, e.g. a retry after a timeout. Nothing left to do.
+            var intent = await _intents.GetAsync(providerPaymentId, cancellationToken: ct);
+            switch (intent.Status)
+            {
+                case "canceled":
+                    return false; // Already released, e.g. a retry after a timeout.
+                case "succeeded":
+                    await RefundAsync(providerPaymentId, intent.Amount / 100m, ct);
+                    return true;
+                default:
+                    throw;
+            }
         }
     }
 
     public async Task RefundAsync(string providerPaymentId, decimal amount, CancellationToken ct)
     {
         if (IsFake(providerPaymentId)) return;
-        await _refunds.CreateAsync(new RefundCreateOptions
+        try
         {
-            PaymentIntent = providerPaymentId,
-            Amount = ToMinorUnits(amount),
-        }, new RequestOptions { IdempotencyKey = $"{providerPaymentId}-refund-{ToMinorUnits(amount)}" }, ct);
+            await _refunds.CreateAsync(new RefundCreateOptions
+            {
+                PaymentIntent = providerPaymentId,
+                Amount = ToMinorUnits(amount),
+            }, new RequestOptions { IdempotencyKey = $"{providerPaymentId}-refund-{ToMinorUnits(amount)}" }, ct);
+        }
+        catch (StripeException ex) when (ex.StripeError?.Code == "charge_already_refunded")
+        {
+            // Refunded by an earlier try (Stripe forgets idempotency keys after a day) or in the dashboard.
+        }
         logger.LogInformation("Stripe payment {PaymentId} refunded {Amount}", providerPaymentId, amount);
     }
 

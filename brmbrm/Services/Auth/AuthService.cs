@@ -182,16 +182,18 @@ public class AuthService(
             throw InvalidCode();
         if (resetCode.ExpiresAt <= now)
             throw ApiException.BadRequest("That code has expired. Ask for a new one.", "code_expired");
-        if (resetCode.Attempts >= MaxResetAttempts)
+        // Counted in the database before the code is checked, so guesses sent at the same moment can't share a try.
+        var counted = await db.PasswordResetCodes
+            .Where(c => c.Id == resetCode.Id && c.UsedAt == null && c.Attempts < MaxResetAttempts)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.Attempts, c => c.Attempts + 1), ct);
+        if (counted == 0)
             throw TooManyAttempts();
 
         var expected = Encoding.ASCII.GetBytes(resetCode.CodeHash);
         var actual = Encoding.ASCII.GetBytes(HashResetCode(user.Id, request.Code));
         if (!CryptographicOperations.FixedTimeEquals(expected, actual))
         {
-            resetCode.Attempts++;
-            await db.SaveChangesAsync(ct);
-            throw resetCode.Attempts >= MaxResetAttempts ? TooManyAttempts() : InvalidCode();
+            throw resetCode.Attempts + 1 >= MaxResetAttempts ? TooManyAttempts() : InvalidCode();
         }
 
         resetCode.UsedAt = now;

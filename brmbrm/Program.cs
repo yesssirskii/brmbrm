@@ -162,6 +162,7 @@ if (string.IsNullOrWhiteSpace(config[$"{EmailOptions.SectionName}:ResendApiKey"]
 else
     builder.Services.AddHttpClient<IEmailSender, ResendEmailSender>(http => http.Timeout = TimeSpan.FromSeconds(15));
 builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<AlertService>();
 // Not behind BackgroundJobs:Enabled: emails must go out even where the ride jobs are switched off.
 builder.Services.AddHostedService<EmailDispatcher>();
 builder.Services.AddScoped<AuthService>();
@@ -200,7 +201,8 @@ if (config.GetValue<bool>("Database:MigrateOnStartup") || config.GetValue<bool>(
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 if (!app.Environment.IsDevelopment())
-    app.UseHttpsRedirection();
+    // Not for /health: a healthcheck inside Railway may use plain HTTP and expects a 200.
+    app.UseWhen(http => !http.Request.Path.StartsWithSegments("/health"), branch => branch.UseHttpsRedirection());
 
 app.UseStaticFiles(); // serves wwwroot/uploads
 app.UseAuthentication();

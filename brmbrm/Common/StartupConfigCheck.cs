@@ -58,6 +58,8 @@ public static class StartupConfigCheck
 
         if (config.GetValue<bool>("Database:SeedDemoData"))
             errors.Add("Database:SeedDemoData must be off in Production.");
+        if (string.IsNullOrWhiteSpace(config["Email:AlertTo"]))
+            warnings.Add("Email:AlertTo is empty: failed refunds, failed payouts and disputes are only written to the log.");
         if (!config.GetValue("BackgroundJobs:Enabled", true))
             warnings.Add("BackgroundJobs:Enabled is off: rides won't expire or complete and drivers won't be paid.");
 

@@ -32,9 +32,18 @@ public interface IPaymentProvider
     string Name { get; }
     Task<PaymentAuthorizationResult> AuthorizeAsync(Guid rideId, decimal amount, string currency, CancellationToken ct);
 
-    /// <summary>Takes the held money. Returns the charge it created (what driver payouts are funded from), if any.</summary>
+    /// <summary>
+    /// Takes the held money. Returns the charge it created (what driver payouts are funded from), if any.
+    /// Safe to repeat: money that was already taken counts as success.
+    /// </summary>
     Task<string?> CaptureAsync(string providerPaymentId, CancellationToken ct);
-    Task VoidAsync(string providerPaymentId, CancellationToken ct);
+    /// <summary>
+    /// Releases the hold. Safe to repeat. Returns true when the money had already been taken, in which case it
+    /// was refunded in full instead.
+    /// </summary>
+    Task<bool> VoidAsync(string providerPaymentId, CancellationToken ct);
+
+    /// <summary>Refunds part or all of the charge. Safe to repeat: a charge that's already fully refunded counts as success.</summary>
     Task RefundAsync(string providerPaymentId, decimal amount, CancellationToken ct);
 
     /// <summary>Asks the provider where the payment stands, plus the last error the rider got, if any.</summary>
