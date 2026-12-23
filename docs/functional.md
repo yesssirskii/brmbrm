@@ -36,6 +36,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 ## Finding and booking a ride
 
 1. **Explore** shows cars near the rider, nearest first, with a green dot when the driver still has a free slot today and "Available tomorrow 10:00"-style hints otherwise. Cars without a price per km are marked "Joyrides only". Exact driver addresses are never shown here.
+   The rider can search around **their location** or **a place they choose** on a map (a town or address), within 10, 30, 50 or 100 km. Distances are measured from there. The app remembers the chosen place until the rider changes it or logs out, and doesn't ask for the phone's location while one is chosen.
 2. The rider opens a car, sees its details and the driver, and taps to book.
 3. **New ride**: at the top the rider picks the **ride type** (only shown when the car has a price per km; otherwise a note says the car only has joyrides available):
    - **Joyride** (**Đir** in the Croatian app) — time in the car. Pick a day, a duration (30 min – 4 h) and a free start time.
@@ -43,7 +44,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
    Free times come from the driver's schedule minus time off and other rides, on a 30-minute grid, at least 2 hours ahead and at most 60 days ahead.
 4. **Meeting point**:
-   - *Pick me up* — the driver comes to a spot the rider pins on the map (or their current location if they don't pin one). It must be inside the driver's service radius, which the map shows.
+   - *Pick me up* — the driver comes to a spot the rider pins on the map (or their current location if they don't pin one; a pin is required when they found the car around a place they chose). It must be inside the driver's service radius, which the map shows.
    - *I'll come to the driver* — the driver's base address is revealed once the ride is confirmed.
    - *Agreed location* (joyrides only) — a spot the rider may pin on the map, which either side can change later.
 

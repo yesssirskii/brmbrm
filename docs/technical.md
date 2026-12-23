@@ -204,7 +204,7 @@ Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`mercha
 
 Only the Local configuration has a Local Network usage description (for a phone reaching the API on the Mac over Wi-Fi), so Dev and Release builds never show that prompt. Release still points at Railway Dev until a production backend exists.
 
-`PrivacyInfo.xcprivacy` must match the App Store privacy labels: it declares the data the app collects (name, email, phone, precise location, photos, chat messages, other user content, user id, payment info, purchase history, and Stripe's product-interaction analytics, all linked to the user and none used for tracking) and the required-reason APIs it uses (UserDefaults, reason `CA92.1`, for the language setting). Update both when the app starts collecting something new.
+`PrivacyInfo.xcprivacy` must match the App Store privacy labels: it declares the data the app collects (name, email, phone, precise location, photos, chat messages, other user content, user id, payment info, purchase history, and Stripe's product-interaction analytics, all linked to the user and none used for tracking) and the required-reason APIs it uses (UserDefaults, reason `CA92.1`, for the language setting and the place chosen in Explore). Update both when the app starts collecting something new.
 
 ### Layout
 
