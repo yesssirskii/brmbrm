@@ -1,3 +1,4 @@
+using BrmBrm.Common;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -6,11 +7,9 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace BrmBrm.Controllers;
 
 [Route("api/auth")]
-[EnableRateLimiting(RateLimitPolicy)]
+[EnableRateLimiting(RateLimits.Auth)]
 public class AuthController(AuthService auth) : ApiControllerBase
 {
-    public const string RateLimitPolicy = "auth";
-
     /// <summary>Create an account as a rider or driver. Returns tokens, so the user is logged in straight away.</summary>
     [HttpPost("register")]
     public Task<AuthResponse> Register(RegisterRequest request, CancellationToken ct) => auth.RegisterAsync(request, ct);
@@ -19,7 +18,7 @@ public class AuthController(AuthService auth) : ApiControllerBase
     [HttpPost("login")]
     public Task<AuthResponse> Login(LoginRequest request, CancellationToken ct) => auth.LoginAsync(request, ct);
 
-    /// <summary>Swap a refresh token for a new token pair. The old refresh token stops working.</summary>
+    /// <summary>Swap a refresh token for a new token pair. The old refresh token only works again if this answer never arrived.</summary>
     [HttpPost("refresh")]
     public Task<AuthResponse> Refresh(RefreshRequest request, CancellationToken ct) => auth.RefreshAsync(request.RefreshToken, ct);
 
@@ -41,7 +40,7 @@ public class AuthController(AuthService auth) : ApiControllerBase
     [HttpPost("reset-password")]
     public Task<AuthResponse> ResetPassword(ResetPasswordRequest request, CancellationToken ct) => auth.ResetPasswordAsync(request, ct);
 
-    /// <summary>Revoke a refresh token (log out on this device).</summary>
+    /// <summary>End the session this refresh token belongs to (log out on this device).</summary>
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(RefreshRequest request, CancellationToken ct)
     {

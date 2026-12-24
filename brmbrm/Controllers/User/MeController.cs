@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
@@ -25,6 +26,7 @@ public class MeController(UserService users, AccountService accounts) : ApiContr
         users.UpdateRiderProfileAsync(CurrentUserId, request, ct);
 
     /// <summary>Upload a profile photo (multipart/form-data, field name "file").</summary>
+    [EnableRateLimiting(RateLimits.Uploads)]
     [HttpPost("avatar")]
     [Consumes("multipart/form-data")]
     public Task<UserDto> UploadAvatar(IFormFile file, CancellationToken ct) => users.UploadAvatarAsync(CurrentUserId, file, ct);

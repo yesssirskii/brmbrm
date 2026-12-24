@@ -1,3 +1,5 @@
+using BrmBrm.Common;
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -11,6 +13,7 @@ namespace BrmBrm.Controllers;
 public class ReportsController(ReportService reports) : ApiControllerBase
 {
     /// <summary>Report one user, message or review (set exactly one of userId, messageId, reviewId).</summary>
+    [EnableRateLimiting(RateLimits.Messages)]
     [HttpPost]
     public async Task<IActionResult> Create(CreateReportRequest request, CancellationToken ct)
     {

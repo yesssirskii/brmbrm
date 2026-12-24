@@ -1,3 +1,5 @@
+using BrmBrm.Common;
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -19,6 +21,7 @@ public class ConversationsController(ChatService chat) : ApiControllerBase
     public Task<UnreadCountDto> UnreadCount(CancellationToken ct) => chat.GetUnreadCountAsync(CurrentUserId, ct);
 
     /// <summary>Open the conversation with a driver (riders) or with a rider who booked you (drivers). Creates it on first contact.</summary>
+    [EnableRateLimiting(RateLimits.Messages)]
     [HttpPost]
     public Task<ConversationDto> Start(StartConversationRequest request, CancellationToken ct) =>
         chat.StartAsync(CurrentUserId, CurrentUserRole, request.OtherUserId, ct);
@@ -37,6 +40,7 @@ public class ConversationsController(ChatService chat) : ApiControllerBase
         chat.GetMessagesAsync(CurrentUserId, conversationId, afterMessageId, beforeMessageId, limit, ct);
 
     /// <summary>Send a message. The other person gets a push notification.</summary>
+    [EnableRateLimiting(RateLimits.Messages)]
     [HttpPost("{conversationId:guid}/messages")]
     public async Task<ActionResult<ChatMessageDto>> Send(Guid conversationId, SendMessageRequest request, CancellationToken ct)
     {

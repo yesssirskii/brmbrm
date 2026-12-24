@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -13,6 +14,7 @@ namespace BrmBrm.Controllers;
 /// Events: account.updated and capability.updated. Accounts created with Accounts v2 (all new ones) send
 /// capability.updated when they become able to receive transfers, not always account.updated.
 /// </summary>
+[DisableRateLimiting] // signed by Stripe, and a refused event would arrive late
 [Route("api/payments/stripe/connect-webhook")]
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]

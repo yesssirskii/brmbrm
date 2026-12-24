@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using System.ComponentModel.DataAnnotations;
 using BrmBrm.Common;
 using BrmBrm.DTOs;
@@ -55,6 +56,7 @@ public class CarsController(CarService cars) : ApiControllerBase
     }
 
     /// <summary>Upload a car photo (multipart/form-data, field name "file"). The first photo is the cover.</summary>
+    [EnableRateLimiting(RateLimits.Uploads)]
     [HttpPost("{carId:guid}/photos")]
     [Authorize(Policy = Policies.Driver)]
     [Consumes("multipart/form-data")]

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
@@ -11,6 +12,7 @@ namespace BrmBrm.Controllers;
 public class RidesController(RideService rides) : ApiControllerBase
 {
     /// <summary>Book a ride. Pick startsAt from the car's slots endpoint. The payment is held until the driver confirms.</summary>
+    [EnableRateLimiting(RateLimits.Quotes)]
     [HttpPost]
     [Authorize(Policy = Policies.Rider)]
     public async Task<ActionResult<RideDto>> Create(CreateRideRequest request, CancellationToken ct)
@@ -23,6 +25,7 @@ public class RidesController(RideService rides) : ApiControllerBase
     /// Price of a destination ride before booking: driving distance × the car's price per km, and how long
     /// the ride blocks the driver (pass that to the slots endpoint with type=destination).
     /// </summary>
+    [EnableRateLimiting(RateLimits.Quotes)]
     [HttpPost("quote")]
     [Authorize(Policy = Policies.Rider)]
     public Task<RideQuoteDto> Quote(RideQuoteRequest request, CancellationToken ct) => rides.QuoteAsync(CurrentUserId, request, ct);

@@ -64,7 +64,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `Email` | `ResendApiKey`, `From`, `AlertTo` (gets an email when a refund or payout fails or a payment is disputed; empty = only logged), `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
 | `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | Both on in Development and Dev; Production migrates and never seeds |
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
-| `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |
+| `RateLimiting` | `PermitsPerMinute` (300), `AuthPermitsPerMinute` (10), `UploadsPerMinute` (20), `MessagesPerMinute` (30), `QuotesPerMinute` (60) | `RateLimits`. The first counts every request, per user, or per IP when logged out. Auth is always per IP; the others are per user and come on top. `/health` and the Stripe webhooks have no limit. Over the limit: 429, code `too_many_requests`, with `Retry-After`. Counted in memory, per instance |
 
 **Startup checks** (`StartupConfigCheck`, run before the app starts): in every environment a live Stripe secret key with a test publishable key (or the reverse) stops the app, and a live key outside Production logs a warning. In `Production` the app also refuses to start without `ConnectionStrings:Default`, all four `Stripe:*` keys (live, not test), `Apns:*`, `AppleMaps:*`, `Email:ResendApiKey`, or with a `resend.dev` sender or `SeedDemoData` on, because each of those would otherwise fall back to a fake or a log.
 
@@ -73,6 +73,8 @@ User-secrets ids: `brmbrm-api` (Local), `brmbrm-api-dev` (the Dev launch profile
 ### Database and migrations
 
 - Tables are `snake_case`; enums are strings; `rides.xmin` is a concurrency token.
+- Migrations must leave the previous version of the API working: add columns and tables, but drop or rename them only in a later release. Otherwise a rollback breaks (see [Rolling back](#rolling-back-a-release)).
+- Starting instances take turns migrating (`StartupLock`, a Postgres advisory lock).
 - `ex_rides_driver_no_overlap` (hand-written in `AddRideOverlapConstraint`) prevents overlapping active rides per driver. If `Ride.BlockingStatuses` changes, update that SQL too.
 
 ```bash
@@ -153,7 +155,7 @@ dotnet test
 BRMBRM_TEST_DB="Host=localhost;Port=5432;Username=postgres" dotnet test
 ```
 
-`MoneyFlowTests` and `PrivacyTests` run the real services and Stripe provider against Postgres and a stubbed Stripe. Without `BRMBRM_TEST_DB` they're skipped; CI always runs them.
+`MoneyFlowTests`, `SessionTests`, `StripeWebhookTests` and `PrivacyTests` run the real services and Stripe provider against Postgres and a stubbed Stripe; `ApiTests` starts the whole API and calls it over HTTP. Without `BRMBRM_TEST_DB` they're skipped; CI always runs them.
 
 xUnit unit tests (`brmbrm.Tests`) cover scheduling, geo, pricing (hourly, per km, commission split), route fallbacks, the Apple Maps JWT, payout status, the APNs sender (hosts, headers, payload, rejected tokens) and the startup configuration checks. GitHub Actions (`.github/workflows/ci.yml`) builds, tests and builds the Docker image on pushes and PRs to `dev` and `main`.
 
@@ -174,6 +176,23 @@ Not created yet. The plan:
 - Volume at `/app/wwwroot/uploads` for photos.
 - No demo accounts: the first admin is a normal sign-up promoted with SQL (`railway connect Postgres` in the production environment), and the App Review accounts are made by hand.
 - Releases: a PR from `dev` into `main`, merged with a merge commit; hotfixes branch from `main` and are merged back into `dev`.
+
+### Rolling back a release
+
+For when a release breaks something in production. Going back takes minutes; look for the cause afterwards.
+
+1. **Check that it's the release**: the API's log in Railway, and `/health` (503 means the API can't reach Postgres, which a rollback won't fix).
+2. **Go back**: Railway › environment `production` › service `brmbrm` › **Deployments** › the last good deployment › **⋮** › **Rollback**. This restores its Docker image **and its variables**, so a variable changed since then has to be set again. Deployments older than the plan's retention can't be rolled back to; revert in git instead (step 4).
+3. **Check it**: `/health` answers 200, then log in and open a ride in the app.
+4. **Make git match**, or the next merge brings the problem back: branch from `main`, `git revert -m 1 <merge commit>`, PR into `main`, and merge `main` back into `dev`. When the fix is ready, revert that revert on `dev` first.
+
+**The database isn't rolled back.** The older API runs on the newer tables, which works as long as migrations only add things. Never undo a migration by hand on production to get an old version running.
+
+**If data was damaged**, stop the API first (Deployments › ⋮ › Remove), so no more rides or payments come in. Then restore under `Postgres` › **Backups** › **Restore** and deploy the staged change. Everything since that backup is gone from the database but not from Stripe, so compare the payments, refunds and transfers since then in the Stripe dashboard before starting the API again.
+
+Money that already moved isn't undone by any of this: refund or reverse transfers in Stripe.
+
+`main` is protected on GitHub: changes only through a PR with both CI checks green, no force pushes and no deletion, for admins too. In an emergency an admin can switch that off under Settings › Branches.
 
 ### Going live with Stripe
 
