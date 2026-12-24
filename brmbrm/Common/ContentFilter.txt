@@ -1,0 +1,181 @@
+# Words that can't be posted on BrmBrm. Used by ContentFilter.cs; read once when the app starts.
+#
+#   word          blocks exactly this word
+#   word*         blocks every word that starts with this (for word endings: kurvin* is also kurvini, kurvinim)
+#   two words     blocks these words next to each other
+#   !word         never blocked, even if a line above or below matches it (!word* works too)
+#
+# Write everything in lower case, without accents (č ć = c, š = s, ž = z, đ = d).
+# Stretched words (fuuuck) and number swaps (sh1t) are handled by the code; don't list them.
+# Mild swearing (damn, kvragu, sranje) is allowed on purpose.
+# Think about both languages before adding a word: it is checked whatever language the text is in.
+# ContentFilterTests lists normal sentences that must keep passing.
+
+# ---- English: swearing and sexual insults ----
+fuck*
+motherfuck*
+fck*
+fuk
+fuking
+fukin
+shit*
+bullshit*
+horseshit*
+!shitake
+!shiitake
+!shitzu
+cunt*
+bitch*
+asshole*
+arsehole*
+dickhead*
+dick
+dicks
+cock
+cocks
+cocksuck*
+pussy
+pussies
+twat
+twats
+# Not wank*: a Wankel is an engine.
+wank
+wanker*
+wanking
+whore*
+# Not slut*: "slutim" and "slutnja" are ordinary Croatian words.
+slut
+sluts
+slutty
+blowjob*
+handjob*
+cumshot*
+jizz
+stfu
+send nudes
+
+# ---- English: slurs ----
+# Left out because of Croatian: "spic" (špic) and "kike" (pigtails). Left out because of cars: "tranny" (transmission).
+nigger*
+nigga*
+faggot*
+fag
+fags
+# Not retard*: trucks have a retarder.
+retard
+retards
+retarded
+paki
+pakis
+chink
+chinks
+kikes
+gook
+gooks
+wetback*
+heil hitler
+sieg heil
+
+# ---- English: threats ----
+kys
+kill yourself
+kill urself
+i will kill you
+ill kill you
+im gonna kill you
+im going to kill you
+i will rape you
+ill rape you
+im gonna rape you
+im going to rape you
+
+# ---- Croatian: swearing and sexual insults ----
+jeb*
+dojeb*
+izjeb*
+najeb*
+odjeb*
+podjeb*
+pojeb*
+prejeb*
+projeb*
+razjeb*
+sjeb*
+ujeb*
+zajeb*
+kurac*
+kurc*
+nakurc*
+# Not pick*: "pickup".
+picka
+picke
+picki
+picko
+picku
+pickom
+pickama
+pickica*
+picketin*
+pizd*
+popizd*
+kurva
+kurvi
+kurvo
+kurvu
+kurvom
+kurvama
+# Not "kurve": it is also German for bends in the road.
+kurvin*
+kurvanj*
+kurvet*
+drolja
+drolje
+drolji
+droljo
+drolju
+droljom
+govn*
+supak
+supci
+supcin*
+drkadz*
+drkaj*
+drkan*
+drkat*
+izdrka*
+popusi mi
+
+# ---- Croatian: slurs ----
+peder
+pedera
+pederi
+pedere
+pederu
+pederima
+pedercin*
+pederc*
+pedersk*
+pederast*
+siptar*
+balija
+balije
+baliju
+balijo
+crncug*
+cefur*
+retardiran*
+srbe na vrbe
+
+# ---- Croatian: threats ----
+ubij se
+ubijte se
+ubit cu te
+ubit cu vas
+ubiti cu te
+ubicu te
+ubicu vas
+zaklat cu te
+zaklat cu vas
+zaklacu te
+silovat cu te
+silovacu te
