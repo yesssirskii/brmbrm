@@ -20,6 +20,11 @@ public class User
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
+    /// <summary>When they agreed to the Terms of Use and Privacy Policy. Null for accounts made before this was recorded.</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+    /// <summary>When they confirmed they're at least 18. Null for accounts made before this was recorded.</summary>
+    public DateTimeOffset? AdultConfirmedAt { get; set; }
+
     /// <summary>
     /// Set when the user deleted their account. Their personal data is wiped at the same moment (see
     /// <see cref="Services.AccountService"/>); the row stays so past rides and payments still add up.

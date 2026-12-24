@@ -1,7 +1,9 @@
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 
 namespace BrmBrm.Controllers;
 
+[DisableRateLimiting]
 [Route("health")]
 public class HealthController(BrmBrm.Data.AppDbContext db) : ApiControllerBase
 {
