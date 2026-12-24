@@ -3,7 +3,7 @@ namespace BrmBrm.Models;
 /// <summary>
 /// Refresh tokens are rotated on every use. All tokens descending from one login share a
 /// <see cref="FamilyId"/>, so if a revoked token is ever presented again (a sign it was stolen)
-/// the whole family is revoked.
+/// the whole family is revoked. The one exception is a retry after a lost answer, see <see cref="Services.AuthService"/>.
 /// </summary>
 public class RefreshToken
 {

@@ -29,6 +29,9 @@ public class UserService(AppDbContext db, IFileStorage storage)
         if (username != user.Username && await db.Users.AnyAsync(u => u.Username == username, ct))
             throw AuthService.UsernameTaken();
 
+        ContentFilter.EnsureAllowed(username, user.Username);
+        ContentFilter.EnsureNameAllowed(request.FirstName, request.LastName, user);
+
         user.Username = username;
         user.FirstName = request.FirstName.Trim();
         user.LastName = request.LastName.Trim();
@@ -43,6 +46,10 @@ public class UserService(AppDbContext db, IFileStorage storage)
         }
         return await GetMeAsync(userId, ct);
     }
+
+    public async Task UpdateLanguageAsync(Guid userId, string language, CancellationToken ct) =>
+        await db.Users.Where(u => u.Id == userId && u.Language != language)
+            .ExecuteUpdateAsync(s => s.SetProperty(u => u.Language, language), ct);
 
     public async Task<MeResponse> UpdateRiderProfileAsync(Guid userId, UpdateRiderProfileRequest request, CancellationToken ct)
     {

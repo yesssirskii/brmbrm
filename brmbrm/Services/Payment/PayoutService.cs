@@ -1,4 +1,3 @@
-using System.Globalization;
 using BrmBrm.Common;
 using BrmBrm.Data;
 using BrmBrm.DTOs;
@@ -119,9 +118,8 @@ public class PayoutService(
                 {
                     payment.TransferId = await payments.TransferAsync(ride.Id, ride.Driver.DriverProfile!.StripeAccountId!,
                         payment.DriverAmount, payment.Currency, payment.ChargeId, ct);
-                    notifications.Add(ride.DriverId, NotificationType.PayoutSent, "Payout on its way 💸",
-                        $"{payment.DriverAmount.ToString("0.00", CultureInfo.InvariantCulture)} {payment.Currency} for your ride on {RideService.FormatLocal(ride, ride.StartsAt)} " +
-                        "was sent to your payout account.", ride.Id);
+                    notifications.Add(ride.Driver, NotificationType.PayoutSent,
+                        NotificationTexts.PayoutSent(ride.Driver, ride, payment.DriverAmount, payment.Currency), ride.Id);
                     sent++;
                 }
                 payment.TransferredAt = now;
@@ -163,13 +161,12 @@ public class PayoutService(
             return;
 
         var driverIds = waiting.Select(w => w.DriverId).Distinct().ToList();
-        var profiles = await db.DriverProfiles.Where(p => driverIds.Contains(p.UserId)).ToListAsync(ct);
+        var profiles = await db.DriverProfiles.Include(p => p.User).Where(p => driverIds.Contains(p.UserId)).ToListAsync(ct);
         foreach (var profile in profiles)
         {
             profile.PayoutSetupReminderSentAt = now;
-            var amounts = string.Join(" + ", waiting.Where(w => w.DriverId == profile.UserId).Select(w => $"{w.Amount.ToString("0.00", CultureInfo.InvariantCulture)} {w.Currency}"));
-            notifications.Add(profile.UserId, NotificationType.PayoutSetupNeeded, "Set up payouts to get paid",
-                $"You have {amounts} waiting. Open Profile › Payouts to add your bank account.");
+            var amounts = waiting.Where(w => w.DriverId == profile.UserId).Select(w => (w.Amount, w.Currency));
+            notifications.Add(profile.User, NotificationType.PayoutSetupNeeded, NotificationTexts.PayoutSetupNeeded(profile.User, amounts));
         }
         await db.SaveChangesAsync(ct);
     }

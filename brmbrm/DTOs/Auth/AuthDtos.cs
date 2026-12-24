@@ -10,7 +10,9 @@ public record RegisterRequest(
     [Required, MaxLength(100)] string FirstName,
     [Required, MaxLength(100)] string LastName,
     [MaxLength(32)] string? PhoneNumber,
-    UserRole Role);
+    UserRole Role,
+    bool? AcceptedTerms = null,
+    bool? ConfirmedAdult = null);
 
 public record LoginRequest(
     [Required, EmailAddress] string Email,

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.DTOs;
 using BrmBrm.Services;
@@ -18,6 +19,14 @@ public class MeController(UserService users, AccountService accounts) : ApiContr
     [HttpPut]
     public Task<MeResponse> Update(UpdateMeRequest request, CancellationToken ct) => users.UpdateMeAsync(CurrentUserId, request, ct);
 
+    /// <summary>The app's language. Sent after logging in and when it's changed; new notifications are written in it.</summary>
+    [HttpPut("language")]
+    public async Task<IActionResult> UpdateLanguage(UpdateLanguageRequest request, CancellationToken ct)
+    {
+        await users.UpdateLanguageAsync(CurrentUserId, request.Language, ct);
+        return NoContent();
+    }
+
     /// <summary>Update rider-only details.</summary>
     [HttpPut("rider-profile")]
     [Authorize(Policy = Policies.Rider)]
@@ -25,6 +34,7 @@ public class MeController(UserService users, AccountService accounts) : ApiContr
         users.UpdateRiderProfileAsync(CurrentUserId, request, ct);
 
     /// <summary>Upload a profile photo (multipart/form-data, field name "file").</summary>
+    [EnableRateLimiting(RateLimits.Uploads)]
     [HttpPost("avatar")]
     [Consumes("multipart/form-data")]
     public Task<UserDto> UploadAvatar(IFormFile file, CancellationToken ct) => users.UploadAvatarAsync(CurrentUserId, file, ct);

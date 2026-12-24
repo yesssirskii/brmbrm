@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -12,6 +13,7 @@ namespace BrmBrm.Controllers;
 /// secret, so nobody else can mark a ride as paid. Set the endpoint up in the Stripe dashboard
 /// (Developers › Webhooks) with the events below.
 /// </summary>
+[DisableRateLimiting] // signed by Stripe, and a refused event would arrive late
 [Route("api/payments/stripe/webhook")]
 [AllowAnonymous]
 [ApiExplorerSettings(IgnoreApi = true)]

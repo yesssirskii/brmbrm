@@ -19,7 +19,9 @@ public record CreateRideRequest(
     RideType Type = RideType.Joyride,
     [Range(-90, 90)] double? DestinationLatitude = null,
     [Range(-180, 180)] double? DestinationLongitude = null,
-    [MaxLength(300)] string? DestinationAddress = null);
+    [MaxLength(300)] string? DestinationAddress = null,
+    // The price the rider saw. If it no longer matches, nothing is booked and the answer is 409 price_changed.
+    decimal? ExpectedPrice = null);
 
 /// <summary>
 /// Price check for a destination ride before booking. The pickup is the rider's pin for driverComesToRider,
@@ -174,7 +176,9 @@ public record RideDto(
     PaymentDto? Payment,
     // Only for the ride's driver.
     EarningsDto? Earnings,
-    bool CanReview)
+    bool CanReview,
+    // The driver's time zone, where the ride happens. The app shows the ride's times in it.
+    string? TimeZoneId)
 {
     /// <summary>Needs Rider.RiderProfile, Driver.DriverProfile, Car.Photos, Payment and Reviews loaded.</summary>
     public static RideDto From(Ride r, Guid viewerId, int freeCancellationHours, string? clientSecret = null)
@@ -197,6 +201,7 @@ public record RideDto(
             r.StartedAt, r.CompletedAt,
             r.Payment is null ? null : PaymentDto.From(r.Payment, clientSecret),
             r.DriverId == viewerId ? EarningsDto.From(r) : null,
-            CanReview: r.Status == RideStatus.Completed && r.Reviews.All(rev => rev.AuthorId != viewerId));
+            CanReview: r.Status == RideStatus.Completed && r.Reviews.All(rev => rev.AuthorId != viewerId),
+            r.Driver.DriverProfile?.TimeZoneId);
     }
 }

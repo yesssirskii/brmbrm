@@ -17,8 +17,16 @@ public class User
     public string? AvatarUrl { get; set; }
     public UserRole Role { get; set; }
 
+    /// <summary>The app's language ("en" or "hr"), sent by the app. Notifications are written in it.</summary>
+    public string Language { get; set; } = Common.Languages.English;
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
+
+    /// <summary>When they agreed to the Terms of Use and Privacy Policy. Null for accounts made before this was recorded.</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+    /// <summary>When they confirmed they're at least 18. Null for accounts made before this was recorded.</summary>
+    public DateTimeOffset? AdultConfirmedAt { get; set; }
 
     /// <summary>
     /// Set when the user deleted their account. Their personal data is wiped at the same moment (see

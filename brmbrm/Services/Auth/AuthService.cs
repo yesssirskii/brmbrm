@@ -25,11 +25,16 @@ public class AuthService(
     private static readonly TimeSpan ResetCodeLifetime = TimeSpan.FromMinutes(15);
     private static readonly TimeSpan ResetCodeCooldown = TimeSpan.FromSeconds(60);
     private const int MaxResetAttempts = 5;
+    /// <summary>How long a rotated refresh token can be tried again when its replacement never reached the app.</summary>
+    private static readonly TimeSpan RefreshRetryWindow = TimeSpan.FromHours(24);
 
     public async Task<AuthResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
         if (request.Role == UserRole.Admin)
             throw ApiException.BadRequest("You can only sign up as a rider or a driver.", "invalid_role");
+        // Left out by app builds from before this was recorded; those only get through until they're gone.
+        if (request.AcceptedTerms == false || request.ConfirmedAdult == false)
+            throw ApiException.BadRequest("You have to be at least 18 and agree to the Terms of Use and Privacy Policy.", "terms_not_accepted");
 
         var email = NormalizeEmail(request.Email);
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
@@ -37,6 +42,8 @@ public class AuthService(
         var username = UserNames.NormalizeUsername(request.Username);
         if (await db.Users.AnyAsync(u => u.Username == username, ct))
             throw UsernameTaken();
+        ContentFilter.EnsureAllowed(username);
+        ContentFilter.EnsureNameAllowed(request.FirstName, request.LastName);
 
         var user = new User
         {
@@ -46,6 +53,8 @@ public class AuthService(
             LastName = request.LastName.Trim(),
             PhoneNumber = request.PhoneNumber?.Trim(),
             Role = request.Role,
+            TermsAcceptedAt = request.AcceptedTerms == true ? clock.GetUtcNow() : null,
+            AdultConfirmedAt = request.ConfirmedAdult == true ? clock.GetUtcNow() : null,
         };
         user.PasswordHash = passwordHasher.HashPassword(user, request.Password);
 
@@ -97,20 +106,31 @@ public class AuthService(
         return response;
     }
 
-    /// <summary>Exchanges a refresh token for a new access + refresh token pair (rotation).</summary>
+    /// <summary>
+    /// Exchanges a refresh token for a new access + refresh token pair (rotation). If the answer got lost on the
+    /// way, the app still has the old token and may use it again, as long as nobody used its replacement. The
+    /// replacement stops working then, so if it was a thief who got in, the owner's next refresh ends the session.
+    /// </summary>
     public async Task<AuthResponse> RefreshAsync(string refreshToken, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var hash = TokenService.Hash(refreshToken);
+        // One at a time per token, so a retry can't cross the first try.
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlAsync($"SELECT 1 FROM refresh_tokens WHERE token_hash = {hash} FOR UPDATE", ct);
         var existing = await db.RefreshTokens.Include(t => t.User).FirstOrDefaultAsync(t => t.TokenHash == hash, ct)
                        ?? throw ApiException.Unauthorized("Invalid refresh token.", "invalid_refresh_token");
 
-        if (existing.RevokedAt is not null)
+        var unusedReplacement = existing.RevokedAt > now - RefreshRetryWindow && existing.ReplacedByTokenId is { } replacementId
+            ? await db.RefreshTokens.FirstOrDefaultAsync(t => t.Id == replacementId && t.RevokedAt == null, ct)
+            : null;
+        if (existing.RevokedAt is not null && unusedReplacement is null)
         {
             // A token that was already rotated is being reused: assume it was stolen and kill the whole session.
             await db.RefreshTokens
                 .Where(t => t.FamilyId == existing.FamilyId && t.RevokedAt == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+            await transaction.CommitAsync(ct);
             throw ApiException.Unauthorized("Invalid refresh token.", "invalid_refresh_token");
         }
 
@@ -120,9 +140,13 @@ public class AuthService(
             throw ApiException.Unauthorized("This account is no longer active.", "account_inactive");
 
         var response = IssueTokens(existing.User, existing.FamilyId, out var newToken);
-        existing.RevokedAt = now;
+        // Keeps the first time on a retry, so retrying doesn't make the window longer.
+        existing.RevokedAt ??= now;
         existing.ReplacedByTokenId = newToken.Id;
+        if (unusedReplacement is not null)
+            unusedReplacement.RevokedAt = now;
         await db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return response;
     }
 
@@ -262,8 +286,9 @@ public class AuthService(
     {
         var hash = TokenService.Hash(refreshToken);
         var now = clock.GetUtcNow();
+        // The whole session, not just this token: the app may hold one whose replacement it never received.
         await db.RefreshTokens
-            .Where(t => t.TokenHash == hash && t.RevokedAt == null)
+            .Where(t => t.RevokedAt == null && db.RefreshTokens.Any(x => x.TokenHash == hash && x.FamilyId == t.FamilyId))
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
     }
 
