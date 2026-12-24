@@ -136,6 +136,7 @@ public sealed class TestWorld : IAsyncDisposable
     private readonly string _connection =
         $"{Environment.GetEnvironmentVariable("BRMBRM_TEST_DB")};Database=brmbrm_test_{Guid.NewGuid():N};Pooling=false";
 
+    public string ConnectionString => _connection;
     public TestClock Clock { get; } = new();
     public StripeStub Stripe { get; }
     public EmailQueue Emails { get; } = new();

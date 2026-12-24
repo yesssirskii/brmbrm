@@ -18,7 +18,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 ## Accounts
 
-- Sign up with email and password; log in; reset a forgotten password with a 6-digit code sent by email.
+- Sign up with email and password, after ticking a box to confirm being at least 18 and agreeing to the terms and privacy policy (the time of both is stored); log in; reset a forgotten password with a 6-digit code sent by email.
 - Profile: name, username, profile photo, phone number.
 - The phone number is optional. It can be added at sign-up or later in the profile, and is shown to the other side only while a ride is confirmed or in progress.
 - Profile also links to Help and support, the Terms and the Privacy Policy.

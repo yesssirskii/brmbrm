@@ -12,7 +12,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace BrmBrm.Data.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261224072651_AddUserLanguage")]
+    [Migration("20261224074047_AddUserLanguage")]
     partial class AddUserLanguage
     {
         /// <inheritdoc />
@@ -1125,6 +1125,10 @@ namespace BrmBrm.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("AdultConfirmedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("adult_confirmed_at");
+
                     b.Property<string>("AvatarUrl")
                         .HasMaxLength(512)
                         .HasColumnType("character varying(512)")
@@ -1189,6 +1193,10 @@ namespace BrmBrm.Data.Migrations
                         .HasMaxLength(32)
                         .HasColumnType("character varying(32)")
                         .HasColumnName("role");
+
+                    b.Property<DateTimeOffset?>("TermsAcceptedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("terms_accepted_at");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")

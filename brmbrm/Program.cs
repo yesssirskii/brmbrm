@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using System.Text.Json;
-using System.Threading.RateLimiting;
 using BrmBrm.Common;
 using BrmBrm.Controllers;
 using BrmBrm.Data;
@@ -80,14 +79,7 @@ builder.Services.AddAuthorizationBuilder()
     .AddPolicy(Policies.Driver, p => p.RequireRole(nameof(UserRole.JoyDriver)))
     .AddPolicy(Policies.Admin, p => p.RequireRole(nameof(UserRole.Admin)));
 
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    var permitsPerMinute = config.GetValue("RateLimiting:AuthPermitsPerMinute", 10);
-    options.AddPolicy(AuthController.RateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = permitsPerMinute, Window = TimeSpan.FromMinutes(1) }));
-});
+builder.Services.AddRateLimiter(options => RateLimits.Configure(options, config));
 
 // ---- API plumbing ----
 // Enums go over the wire as camelCase strings ("joyRider", "awaitingPayment"), which map
@@ -147,7 +139,7 @@ if (config.GetSection(ApnsOptions.SectionName).Get<ApnsOptions>() is { IsConfigu
         http.Timeout = TimeSpan.FromSeconds(10);
         http.DefaultRequestVersion = System.Net.HttpVersion.Version20;
         http.DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact;
-    });
+    }).RemoveAllLoggers(); // they log the address, which holds the phone's push token; the sender logs failures itself
 else
     builder.Services.AddSingleton<IPushSender, LoggingPushSender>();
 builder.Services.AddMemoryCache();
@@ -191,6 +183,7 @@ if (config.GetValue<bool>("Database:MigrateOnStartup") || config.GetValue<bool>(
 {
     await using var scope = app.Services.CreateAsyncScope();
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await using var startupLock = await StartupLock.AcquireAsync(db);
     if (config.GetValue<bool>("Database:MigrateOnStartup"))
         await db.Database.MigrateAsync();
     if (config.GetValue<bool>("Database:SeedDemoData"))
@@ -204,7 +197,11 @@ if (!app.Environment.IsDevelopment())
     // Not for /health: a healthcheck inside Railway may use plain HTTP and expects a 200.
     app.UseWhen(http => !http.Request.Path.StartsWithSegments("/health"), branch => branch.UseHttpsRedirection());
 
-app.UseStaticFiles(); // serves wwwroot/uploads
+// Serves wwwroot/uploads. nosniff: a browser must treat an upload as the image it claims to be, never as a page.
+app.UseStaticFiles(new StaticFileOptions
+{
+    OnPrepareResponse = file => file.Context.Response.Headers.XContentTypeOptions = "nosniff",
+});
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
