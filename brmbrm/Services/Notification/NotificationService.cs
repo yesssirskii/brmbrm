@@ -16,9 +16,10 @@ public class NotificationService(AppDbContext db, IPushSender pushSender, TimePr
 {
     private readonly List<Notification> _pending = [];
 
-    public void Add(Guid userId, NotificationType type, string title, string body, Guid? rideId = null, Guid? carId = null)
+    /// <summary>Texts come from <see cref="NotificationTexts"/>, in the language of the person who gets them.</summary>
+    public void Add(User to, NotificationType type, NotificationText text, Guid? rideId = null, Guid? carId = null)
     {
-        var notification = new Notification { UserId = userId, Type = type, Title = title, Body = body, RideId = rideId, CarId = carId };
+        var notification = new Notification { UserId = to.Id, Type = type, Title = text.Title, Body = text.Body, RideId = rideId, CarId = carId };
         db.Notifications.Add(notification);
         _pending.Add(notification);
     }

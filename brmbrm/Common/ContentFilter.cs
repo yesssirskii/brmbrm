@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using BrmBrm.Models;
 
 namespace BrmBrm.Common;
 
@@ -31,6 +32,21 @@ public static class ContentFilter
     {
         if (text?.Trim() != savedText)
             EnsureAllowed(text);
+    }
+
+    /// <summary>
+    /// Real first names and surnames that look like blocked words. They pass in a person's name, nowhere else.
+    /// Add one here when someone can't sign up with their own name.
+    /// </summary>
+    private static readonly HashSet<string> RealNames =
+        ["dick", "dicks", "cock", "cocks", "fuk", "jeb", "jebali", "jebavy", "shittu", "peder", "balija"];
+
+    /// <summary>For a person's name. Pass the saved user for edits: an unchanged name passes.</summary>
+    public static void EnsureNameAllowed(string firstName, string lastName, User? saved = null)
+    {
+        if (firstName.Trim() == saved?.FirstName && lastName.Trim() == saved?.LastName)
+            return;
+        EnsureAllowed(string.Join(' ', SplitWords($"{firstName} {lastName}").Where(word => !RealNames.Contains(word))));
     }
 
     public static bool IsAllowed(string? text)

@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace BrmBrm.Services;
 
 /// <summary>Users report people, chat messages and reviews; admins work through them in <see cref="AdminService"/>.</summary>
-public class ReportService(AppDbContext db)
+public class ReportService(AppDbContext db, AlertService alerts)
 {
     public async Task CreateAsync(Guid reporterId, CreateReportRequest request, CancellationToken ct)
     {
@@ -56,5 +56,7 @@ public class ReportService(AppDbContext db)
 
         db.Reports.Add(report);
         await db.SaveChangesAsync(ct);
+        // The app promises an answer within 24 hours, so someone has to hear about it. No names or text in the email.
+        alerts.Notify("New report", $"Someone reported a {report.Kind.ToString().ToLowerInvariant()} ({report.Reason}). Review it in the app within 24 hours. Report {report.Id}.");
     }
 }

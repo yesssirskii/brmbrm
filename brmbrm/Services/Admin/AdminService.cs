@@ -44,8 +44,7 @@ public class AdminService(AppDbContext db, CarService cars, RideService rides, N
         var car = await cars.LoadCarAsync(carId, ct);
         car.Status = CarStatus.Approved;
         car.RejectionReason = null;
-        notifications.Add(car.DriverId, NotificationType.CarApproved, "Your car is live! 🎉",
-            $"Your {car.Make} {car.Model} was approved and riders can now book it.", carId: car.Id);
+        notifications.Add(car.Driver.User, NotificationType.CarApproved, NotificationTexts.CarApproved(car.Driver.User, car), carId: car.Id);
         await db.SaveChangesAsync(ct);
         await notifications.SendPushesAsync(ct);
         return CarDetailDto.From(car, isOwner: true);
@@ -56,8 +55,7 @@ public class AdminService(AppDbContext db, CarService cars, RideService rides, N
         var car = await cars.LoadCarAsync(carId, ct);
         car.Status = CarStatus.Rejected;
         car.RejectionReason = reason?.Trim();
-        notifications.Add(car.DriverId, NotificationType.CarRejected, "Your car wasn't approved",
-            reason ?? $"Your {car.Make} {car.Model} doesn't meet our sports/supercar requirements.", carId: car.Id);
+        notifications.Add(car.Driver.User, NotificationType.CarRejected, NotificationTexts.CarRejected(car.Driver.User, car, car.RejectionReason), carId: car.Id);
         await db.SaveChangesAsync(ct);
         await notifications.SendPushesAsync(ct);
         return CarDetailDto.From(car, isOwner: true);

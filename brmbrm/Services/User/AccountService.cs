@@ -102,10 +102,10 @@ public class AccountService(
         await db.Rides.Where(r => r.DriverId == userId && r.DeclineReason != "Account deleted.")
             .ExecuteUpdateAsync(s => s.SetProperty(r => r.DeclineReason, (string?)null), ct);
         // Their name in the other person's inbox ("Ana K. cancelled the ride").
-        await db.Notifications
-            .Where(n => n.UserId != userId && n.Body.Contains(displayName)
+        foreach (var (language, replacement) in new[] { (Languages.English, "Deleted user"), (Languages.Croatian, "Izbrisani korisnik") })
+            await db.Notifications.Where(n => n.UserId != userId && n.User.Language == language && n.Body.Contains(displayName)
                         && db.Rides.Any(r => r.Id == n.RideId && (r.RiderId == userId || r.DriverId == userId)))
-            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Body, n => n.Body.Replace(displayName, "Deleted user")), ct);
+            .ExecuteUpdateAsync(s => s.SetProperty(n => n.Body, n => n.Body.Replace(displayName, replacement)), ct);
         // Where they were driven to. Only for their own bookings: a rider keeps their history when the driver leaves.
         await db.Rides.Where(r => r.RiderId == userId).ExecuteUpdateAsync(s => s
             .SetProperty(r => r.DestinationAddress, (string?)null)

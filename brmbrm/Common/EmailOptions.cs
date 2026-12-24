@@ -22,6 +22,6 @@ public class EmailOptions
     /// </summary>
     public string? PasswordResetTemplateId { get; set; }
 
-    /// <summary>Where alerts about failed refunds, failed payouts and disputes go. When it's empty, they're only logged.</summary>
+    /// <summary>Where alerts about failed refunds, failed payouts, disputes and new reports go. When it's empty, they're only logged.</summary>
     public string? AlertTo { get; set; }
 }

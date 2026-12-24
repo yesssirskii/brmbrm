@@ -61,7 +61,7 @@ Settings come from `appsettings.json`, then `appsettings.{Environment}.json`, th
 | `Payouts` | `CommissionPercent` 15, `TransferDelayMinutes` 15 | `PayoutOptions` |
 | `AppleMaps` | `TeamId`, `KeyId`, `PrivateKey` (the Maps key's .p8 text; `\n` escapes are fine) | Not set → `FakeRouteService` (straight line × 1.3 at 60 km/h) |
 | `Apns` | `TeamId`, `KeyId`, `PrivateKey` (the APNs key's .p8 text), `BundleId` (`net.joyridr-ios`) | Not set → `LoggingPushSender` |
-| `Email` | `ResendApiKey`, `From`, `AlertTo` (gets an email when a refund or payout fails or a payment is disputed; empty = only logged), `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
+| `Email` | `ResendApiKey`, `From`, `AlertTo` (gets an email when a refund or payout fails, a payment is disputed or someone is reported; empty = only logged), `PasswordResetTemplateId` (a published Resend template with the variables `NAME`, `CODE` and `MINUTES`) | No key → `LoggingEmailSender`. No template id, or Resend refuses the template → the design built into `AuthService` |
 | `Database` | `MigrateOnStartup`, `SeedDemoData`, `DemoPassword` | Both on in Development and Dev; Production migrates and never seeds |
 | `BackgroundJobs` | `Enabled` (true) | Turns `RideExpiryWorker` off |
 | `RateLimiting` | `AuthPermitsPerMinute` (10) | Login/register per IP |
@@ -89,7 +89,7 @@ All endpoints except `/api/auth/*` and `/health` need `Authorization: Bearer <ac
 | Area | Endpoints |
 |---|---|
 | Auth | `POST /api/auth/register` · `login` · `refresh` · `forgot-password` · `reset-password` · `logout` |
-| Me | `GET/PUT /api/me` · `PUT /api/me/rider-profile` · `POST /api/me/avatar` · `POST /api/me/delete` |
+| Me | `GET/PUT /api/me` · `PUT /api/me/language` · `PUT /api/me/rider-profile` · `POST /api/me/avatar` · `POST /api/me/delete` |
 | Drivers | `GET/PUT /api/drivers/me` · `GET /api/drivers/me/cars` · `GET /api/drivers/{id}` |
 | Payouts | `GET /api/drivers/me/payouts` · `POST …/onboarding-link` · `POST …/dashboard-link` · `GET /api/payouts/stripe/return` and `/refresh` (redirect to `brmbrm://payouts`) |
 | Schedule | `GET/PUT /api/drivers/me/schedule` · `GET/POST/DELETE /api/drivers/me/time-off` · `GET /api/drivers/{id}/schedule` · `GET /api/cars/{id}/slots?date=&durationMinutes=&type=joyride|destination` |
@@ -137,6 +137,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 
 - The app asks for permission after sign-in and registers its token with `POST /api/devices {token, environment}`. `environment` is `sandbox` for builds run from Xcode (and the Simulator) and `production` for TestFlight / App Store builds; the app reads it from its provisioning profile. Logout calls `DELETE /api/devices/{token}` before the session is dropped; deleting an account removes its tokens.
 - Every inbox notification (`NotificationService.Add` → `SendPushesAsync`) and every chat message (`PushAsync`) becomes a push to all of the user's devices. Data keys next to `aps`: `type`, `notificationId`, `rideId`, `carId`, or `conversationId`/`messageId` for chat. `badge` = unread inbox count, `thread-id` = the ride id.
+- The texts are in `NotificationTexts`, English and Croatian side by side, picked by `User.Language` (`PUT /api/me/language`, sent by the app after login and when the language changes). A new notification needs both.
 - `ApnsPushSender` talks HTTP/2 to `api.push.apple.com` or `api.sandbox.push.apple.com` per token, signs with the .p8 key (`Es256Jwt`, reused for 50 min), and sends `apns-topic` = bundle id, `apns-push-type: alert`, `apns-priority: 10`. Tokens Apple rejects (410 / `BadDeviceToken` / `Unregistered`) are deleted. A failed push never fails the request.
 - The app shows banners while open, refreshes the bell when a push arrives, keeps the icon badge in step with the unread count, and opens the ride or chat when a push is tapped. It still polls every 2 minutes in case pushes are off.
 - Try it on the Simulator without a key: `xcrun simctl push booted net.joyridr-ios payload.apns`.

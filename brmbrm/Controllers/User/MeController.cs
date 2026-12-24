@@ -18,6 +18,14 @@ public class MeController(UserService users, AccountService accounts) : ApiContr
     [HttpPut]
     public Task<MeResponse> Update(UpdateMeRequest request, CancellationToken ct) => users.UpdateMeAsync(CurrentUserId, request, ct);
 
+    /// <summary>The app's language. Sent after logging in and when it's changed; new notifications are written in it.</summary>
+    [HttpPut("language")]
+    public async Task<IActionResult> UpdateLanguage(UpdateLanguageRequest request, CancellationToken ct)
+    {
+        await users.UpdateLanguageAsync(CurrentUserId, request.Language, ct);
+        return NoContent();
+    }
+
     /// <summary>Update rider-only details.</summary>
     [HttpPut("rider-profile")]
     [Authorize(Policy = Policies.Rider)]

@@ -17,6 +17,9 @@ public class User
     public string? AvatarUrl { get; set; }
     public UserRole Role { get; set; }
 
+    /// <summary>The app's language ("en" or "hr"), sent by the app. Notifications are written in it.</summary>
+    public string Language { get; set; } = Common.Languages.English;
+
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }
 
