@@ -57,7 +57,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 | Status | Meaning |
 |---|---|
-| Awaiting payment | Booked, payment sheet not finished, or paid and still being confirmed (the app then says so and keeps checking, and doesn't offer to pay again). The slot is held for 15 minutes. |
+| Awaiting payment | Booked, payment sheet not finished, or paid and still being confirmed (the app then says so and keeps checking, and doesn't offer to pay again). The slot is held for 15 minutes; before giving it up, the backend checks with Stripe and sends the request on if the money is held. |
 | Requested | Paid (held). Waiting for the driver. |
 | Confirmed | Driver accepted. The money is taken now. |
 | In progress | The driver started the ride (possible from 30 minutes before the start). |
