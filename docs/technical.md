@@ -222,7 +222,7 @@ Live keys go only on Production; Dev keeps test keys, because its database holds
 | Local | `DEBUG LOCAL` | `http://M2-MacBook-Air.local:5105` (Simulator uses `localhost:5105`) | BrmBrm Local scheme |
 | Dev | `DEBUG` | `https://brmbrm-dev.up.railway.app` | BrmBrm Dev scheme (run) |
 | TestFlight | — (optimized like Release) | `https://brmbrm-dev.up.railway.app` | Archives of BrmBrm Local and BrmBrm Dev (TestFlight testers on Railway Dev) |
-| Release | — | `https://api.brmbrmapp.com` | BrmBrm scheme (run and archive): App Store builds on Production |
+| Release | — | `https://api.brmbrmapp.com` | BrmBrm Prod scheme (run and archive): App Store builds on Production |
 
 Both kinds of archive share the bundle id and App Store Connect record; tell them apart by build number. Until Production is up, Release builds can't reach their API.
 
