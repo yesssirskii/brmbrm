@@ -1,4 +1,3 @@
-using System.Globalization;
 using BrmBrm.Common;
 using BrmBrm.Data;
 using BrmBrm.DTOs;
@@ -138,6 +137,9 @@ public class RideService(
 
         var now = clock.GetUtcNow();
         var price = route?.Price ?? RidePricing.Calculate(car.PricePerHour, durationMinutes);
+        // The driver changed the price (or the route did) after the rider's app showed it.
+        if (request.ExpectedPrice is { } expected && expected != price)
+            throw ApiException.Conflict("The price of this ride has changed. Check the new price and book again.", "price_changed");
         var (platformFee, driverAmount) = RidePricing.Split(price, _payouts.CommissionPercent);
         var ride = new Ride
         {
@@ -315,11 +317,7 @@ public class RideService(
             ride.MeetingAddress = driver.BaseAddress;
         }
 
-        var rideName = ride.Type == RideType.Destination
-            ? $"destination ride{(ride.DestinationAddress is { } to ? $" to {to}" : "")}"
-            : "ride";
-        notifications.Add(ride.RiderId, NotificationType.RideConfirmed, "Ride confirmed! 🏁",
-            $"{UserNames.Display(ride.Driver)} confirmed your {rideName} in the {CarName(ride.Car)} on {FormatStart(ride)}.", ride.Id);
+        notifications.Add(ride.Rider, NotificationType.RideConfirmed, NotificationTexts.RideConfirmed(ride.Rider, ride), ride.Id);
         return await SaveAndReturnAsync(ride, driverId, ct);
     }
 
@@ -337,8 +335,7 @@ public class RideService(
         ride.DeclinedAt = now;
         ride.DeclineReason = reason?.Trim();
 
-        notifications.Add(ride.RiderId, NotificationType.RideDeclined, "Ride declined",
-            $"Your ride in the {CarName(ride.Car)} on {FormatStart(ride)} was declined. You haven't been charged.", ride.Id);
+        notifications.Add(ride.Rider, NotificationType.RideDeclined, NotificationTexts.RideDeclined(ride.Rider, ride), ride.Id);
         return await SaveAndReturnAsync(ride, driverId, ct);
     }
 
@@ -404,8 +401,7 @@ public class RideService(
                 ride.Status = RideStatus.Declined;
                 ride.DeclinedAt = now;
                 ride.DeclineReason = reason;
-                notifications.Add(ride.RiderId, NotificationType.RideDeclined, "Ride declined",
-                    $"Your ride in the {CarName(ride.Car)} on {FormatStart(ride)} can't go ahead. You haven't been charged.", ride.Id);
+                notifications.Add(ride.Rider, NotificationType.RideDeclined, NotificationTexts.RideCannotGoAhead(ride.Rider, ride), ride.Id);
             }
             else
             {
@@ -438,16 +434,14 @@ public class RideService(
         }
 
         if (ride.Status != RideStatus.AwaitingPayment)
-            notifications.Add(ride.DriverId, NotificationType.RideCancelled, "Ride cancelled",
-                $"{UserNames.Display(ride.Rider)} cancelled the ride on {FormatStart(ride)}.", ride.Id);
+            notifications.Add(ride.Driver, NotificationType.RideCancelled, NotificationTexts.CancelledByRider(ride.Driver, ride), ride.Id);
     }
 
     /// <summary>Driver cancelling a confirmed ride always means a full refund for the rider.</summary>
     private void CancelByDriver(Ride ride, DateTimeOffset now)
     {
         RequestRefund(ride.Payment!, now);
-        notifications.Add(ride.RiderId, NotificationType.RideCancelled, "Ride cancelled",
-            $"{UserNames.Display(ride.Driver)} had to cancel your ride on {FormatStart(ride)}. You'll get a full refund.", ride.Id);
+        notifications.Add(ride.Rider, NotificationType.RideCancelled, NotificationTexts.CancelledByDriver(ride.Rider, ride), ride.Id);
     }
 
     private static void MarkCancelled(Ride ride, Guid cancelledById, string? reason, DateTimeOffset now)
@@ -482,10 +476,8 @@ public class RideService(
         ride.MeetingLongitude = request.Longitude;
         ride.MeetingAddress = request.Address?.Trim();
 
-        var otherUserId = ride.RiderId == userId ? ride.DriverId : ride.RiderId;
-        var who = ride.RiderId == userId ? ride.Rider : ride.Driver;
-        notifications.Add(otherUserId, NotificationType.MeetingPointUpdated, "Meeting point updated",
-            $"{UserNames.Display(who)} changed the meeting point to {request.Address ?? "a new location"}.", ride.Id);
+        var (who, other) = ride.RiderId == userId ? (ride.Rider, ride.Driver) : (ride.Driver, ride.Rider);
+        notifications.Add(other, NotificationType.MeetingPointUpdated, NotificationTexts.MeetingPointUpdated(other, who, ride.MeetingAddress), ride.Id);
         return await SaveAndReturnAsync(ride, userId, ct);
     }
 
@@ -503,7 +495,7 @@ public class RideService(
 
         ride.Status = RideStatus.InProgress;
         ride.StartedAt = now;
-        notifications.Add(ride.RiderId, NotificationType.RideStarted, "Your ride has started 🏎️", $"Enjoy the {CarName(ride.Car)}!", ride.Id);
+        notifications.Add(ride.Rider, NotificationType.RideStarted, NotificationTexts.RideStarted(ride.Rider, ride), ride.Id);
         return await SaveAndReturnAsync(ride, driverId, ct);
     }
 
@@ -528,8 +520,7 @@ public class RideService(
         if (ride.Rider.RiderProfile is not null)
             ride.Rider.RiderProfile.CompletedRides++;
 
-        notifications.Add(ride.RiderId, NotificationType.RideCompleted, "How was your ride?",
-            $"Rate your ride with {UserNames.Display(ride.Driver)} in the {CarName(ride.Car)}.", ride.Id);
+        notifications.Add(ride.Rider, NotificationType.RideCompleted, NotificationTexts.RideCompleted(ride.Rider, ride), ride.Id);
     }
 
     public async Task<ReviewDto> AddReviewAsync(Guid userId, Guid rideId, CreateReviewRequest request, CancellationToken ct)
@@ -543,12 +534,13 @@ public class RideService(
         ContentFilter.EnsureAllowed(request.Comment);
 
         var isRider = ride.RiderId == userId;
+        var subject = isRider ? ride.Driver : ride.Rider;
         var review = new Review
         {
             RideId = ride.Id,
             AuthorId = userId,
             Author = isRider ? ride.Rider : ride.Driver,
-            SubjectId = isRider ? ride.DriverId : ride.RiderId,
+            SubjectId = subject.Id,
             Rating = request.Rating,
             Comment = request.Comment?.Trim(),
         };
@@ -564,8 +556,7 @@ public class RideService(
             (profile.RatingAverage, profile.RatingCount) = AddRating(profile.RatingAverage, profile.RatingCount, request.Rating);
         }
 
-        notifications.Add(review.SubjectId, NotificationType.NewReview, "You got a new review",
-            $"{UserNames.Display(review.Author)} gave you {request.Rating}★.", ride.Id);
+        notifications.Add(subject, NotificationType.NewReview, NotificationTexts.NewReview(subject, review.Author, request.Rating), ride.Id);
 
         try
         {
@@ -670,10 +661,8 @@ public class RideService(
 
                 if (wasRequested)
                 {
-                    notifications.Add(ride.RiderId, NotificationType.RideExpired, "Ride request expired",
-                        $"The driver didn't respond in time for the {CarName(ride.Car)} on {FormatStart(ride)}. You haven't been charged.", ride.Id);
-                    notifications.Add(ride.DriverId, NotificationType.RideExpired, "Ride request expired",
-                        $"You missed a ride request for the {CarName(ride.Car)} on {FormatStart(ride)}.", ride.Id);
+                    notifications.Add(ride.Rider, NotificationType.RideExpired, NotificationTexts.ExpiredForRider(ride.Rider, ride), ride.Id);
+                    notifications.Add(ride.Driver, NotificationType.RideExpired, NotificationTexts.ExpiredForDriver(ride.Driver, ride), ride.Id);
                 }
 
                 await db.SaveChangesAsync(CancellationToken.None);
@@ -729,10 +718,8 @@ public class RideService(
                     ride.Status = RideStatus.Cancelled;
                     ride.CancelledAt = now;
                     ride.CancellationReason = "Not started before the booked time ended.";
-                    notifications.Add(ride.RiderId, NotificationType.RideCancelled, "Ride didn't happen",
-                        $"Your ride in the {CarName(ride.Car)} on {FormatStart(ride)} was never started. You'll get a full refund.", ride.Id);
-                    notifications.Add(ride.DriverId, NotificationType.RideCancelled, "Ride closed",
-                        $"You didn't start the ride on {FormatStart(ride)}, so it was closed and {UserNames.Display(ride.Rider)} got a full refund.", ride.Id);
+                    notifications.Add(ride.Rider, NotificationType.RideCancelled, NotificationTexts.NotStartedForRider(ride.Rider, ride), ride.Id);
+                    notifications.Add(ride.Driver, NotificationType.RideCancelled, NotificationTexts.NotStartedForDriver(ride.Driver, ride), ride.Id);
                 }
                 else if (ride.Status == RideStatus.InProgress)
                 {
@@ -769,9 +756,7 @@ public class RideService(
         foreach (var ride in due)
         {
             ride.RemindDriverAt = null;
-            notifications.Add(ride.DriverId, NotificationType.RideRequestReminder, "Ride request waiting ⏳",
-                $"You still haven't answered the request for the {CarName(ride.Car)} on {FormatStart(ride)}. " +
-                $"It expires at {FormatLocal(ride, ride.RespondBy!.Value)}.", ride.Id);
+            notifications.Add(ride.Driver, NotificationType.RideRequestReminder, NotificationTexts.RideRequestReminder(ride.Driver, ride), ride.Id);
         }
 
         if (due.Count > 0)
@@ -837,11 +822,7 @@ public class RideService(
         if (window / 2 < remindBefore) remindBefore = window / 2;
         ride.RemindDriverAt = window >= TimeSpan.FromMinutes(30) ? ride.RespondBy - remindBefore : null;
 
-        var what = ride.Type == RideType.Destination
-            ? $"a destination ride ({ride.DistanceKm?.ToString("0.#", CultureInfo.InvariantCulture)} km{(ride.DestinationAddress is { } to ? $" to {to}" : "")}) on {FormatStart(ride)}"
-            : $"a ride on {FormatStart(ride)} for {ride.DurationMinutes} min";
-        notifications.Add(driver.Id, NotificationType.RideRequested, "New ride request 🔑",
-            $"Someone wants {what}. Respond by {FormatLocal(ride, ride.RespondBy.Value)}.", ride.Id);
+        notifications.Add(driver, NotificationType.RideRequested, NotificationTexts.RideRequested(driver, ride), ride.Id);
     }
 
     /// <summary>
@@ -1055,19 +1036,5 @@ public class RideService(
     {
         if (!allowed.Contains(ride.Status))
             throw ApiException.Conflict($"Not possible while the ride is {ride.Status}.", "invalid_ride_status");
-    }
-
-    private static string CarName(Car car) => $"{car.Make} {car.Model}";
-
-    private static string FormatStart(Ride ride) => FormatLocal(ride, ride.StartsAt);
-
-    /// <summary>Formats a time in the driver's time zone, since that's where the ride happens.</summary>
-    internal static string FormatLocal(Ride ride, DateTimeOffset time)
-    {
-        var timeZoneId = ride.Driver?.DriverProfile?.TimeZoneId ?? ride.Car?.Driver?.TimeZoneId;
-        var local = timeZoneId is not null && TimeZoneInfo.TryFindSystemTimeZoneById(timeZoneId, out var tz)
-            ? TimeZoneInfo.ConvertTime(time, tz)
-            : time;
-        return local.ToString("ddd d MMM 'at' HH:mm", CultureInfo.InvariantCulture);
     }
 }

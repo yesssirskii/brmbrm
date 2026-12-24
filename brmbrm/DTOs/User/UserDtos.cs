@@ -32,4 +32,8 @@ public record UpdateMeRequest(
     [Required, MaxLength(100)] string LastName,
     [MaxLength(32)] string? PhoneNumber);
 
+/// <summary>The language the app is shown in; notifications are written in it.</summary>
+public record UpdateLanguageRequest(
+    [Required, RegularExpression("^(en|hr)$", ErrorMessage = "Language must be en or hr.")] string Language);
+
 public record UpdateRiderProfileRequest(DateOnly? DateOfBirth);

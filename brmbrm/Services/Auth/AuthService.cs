@@ -42,6 +42,8 @@ public class AuthService(
         var username = UserNames.NormalizeUsername(request.Username);
         if (await db.Users.AnyAsync(u => u.Username == username, ct))
             throw UsernameTaken();
+        ContentFilter.EnsureAllowed(username);
+        ContentFilter.EnsureNameAllowed(request.FirstName, request.LastName);
 
         var user = new User
         {

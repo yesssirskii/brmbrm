@@ -20,7 +20,8 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 - Sign up with email and password, after ticking a box to confirm being at least 18 and agreeing to the terms and privacy policy (the time of both is stored); log in; reset a forgotten password with a 6-digit code sent by email.
 - Profile: name, username, profile photo, phone number.
-- Phone numbers are shown to the other side only while a ride is confirmed or in progress.
+- The phone number is optional. It can be added at sign-up or later in the profile, and is shown to the other side only while a ride is confirmed or in progress.
+- Profile also links to Help and support, the Terms and the Privacy Policy.
 - Delete account (Profile): open rides are closed with the usual refund rules and personal data is removed, including the meeting points and destinations of past rides.
 - Block a user (no more bookings or chats between the two) and report a user, car, review or message.
 
@@ -29,7 +30,7 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 - **Cars**: make, model, year, colour, category, transmission, horsepower, 0–100, top speed, seats, description, licence plate, photos, a price per hour (€, for joyrides) and an optional price per km (€, for destination rides only; without it the car isn't offered for destination rides). The car editor labels the two prices by ride type and tells the driver that destination rides need a price per km, and the rider's car details show the price per km as the destination ride price.
 - A new car is **pending** until an admin approves it; only approved, listed cars appear to riders. The driver is notified of approval or rejection.
 - **Schedule**: a weekly schedule of working hours, plus one-off time off. Times are in the driver's time zone (default Europe/Zagreb).
-- **Base location and service radius** (10/25/50/100 km): where the driver starts from, and how far they will drive to pick a rider up.
+- **Base location and service radius** (10/25/50/100 km): where the driver starts from, and how far they will drive to pick a rider up. The base is set from the phone's location or by choosing a place on the map; the driver's time zone follows it.
 - **Accepting rides**: a driver can pause new bookings.
 - **Payouts** (Profile › Payouts): the driver sets up a Stripe payout account once (identity and bank details on Stripe's own pages). See *Payouts* below.
 
@@ -49,14 +50,14 @@ A user picks rider or driver when signing up. Admins are set up by the team.
    - *Agreed location* (joyrides only) — a spot the rider may pin on the map, which either side can change later.
 
    For destination rides the pickup is fixed once booked.
-5. The full price is shown before requesting, together with the **cancellation rule**: "Free cancellation until <time> (12 h before). After that there's no refund." The rider pays with card or Apple Pay; the money is **held, not taken**.
+5. The full price is shown before requesting, together with the **cancellation rule**: "Free cancellation until <time> (12 h before). After that there's no refund." The rider pays with card or Apple Pay; the money is **held, not taken**. If the price changed since it was shown, nothing is booked and the rider sees the new price first.
 6. The ride is now **requested** and the driver is notified (with the destination and distance for destination rides).
 
 ## Ride lifecycle
 
 | Status | Meaning |
 |---|---|
-| Awaiting payment | Booked, payment sheet not finished. The slot is held for 15 minutes. |
+| Awaiting payment | Booked, payment sheet not finished, or paid and still being confirmed (the app then says so and keeps checking, and doesn't offer to pay again). The slot is held for 15 minutes. |
 | Requested | Paid (held). Waiting for the driver. |
 | Confirmed | Driver accepted. The money is taken now. |
 | In progress | The driver started the ride (possible from 30 minutes before the start). |
@@ -93,9 +94,10 @@ A user picks rider or driver when signing up. Admins are set up by the team.
 
 ## Offensive language
 
-- Text that other users read is checked against a list of English and Croatian words: chat messages, reviews, ride notes, decline and cancel reasons, car descriptions and driver bios. Both languages are always checked.
+- Text that other users read is checked against a list of English and Croatian words: chat messages, reviews, ride notes, decline and cancel reasons, car descriptions, driver bios, names and usernames. Both languages are always checked.
 - Slurs, sexual insults, strong swearing and clear threats are blocked; mild words are allowed. Blocked text isn't saved or sent. The writer is told that it contains language that isn't allowed and can change it.
-- Not checked: names and usernames (real surnames can look like blocked words), other languages and photos. Reports and blocks cover those.
+- Real names that look like a blocked word (Dick, Balija) are on a list of exceptions and pass as a first name or surname. Someone whose name is still refused can write to support.
+- Not checked: other languages and photos. Reports and blocks cover those.
 
 ## Notifications
 
@@ -115,10 +117,13 @@ Notifications appear in the app (bell icon, with an unread badge) and, once the 
 | Payout sent | Driver |
 | Payout waiting for setup | Driver |
 
+Notifications are written in the language chosen in the app (English or Croatian), at the moment they're sent; older ones in the inbox don't change. With two phones on one account, the language set last counts. A reason typed by an admin or another user is shown as they wrote it.
+
 Tapping a notification about a ride (in the app or on the lock screen) opens that ride; tapping a chat push opens the conversation. Logging out stops pushes to that phone. "Clear" deletes the whole inbox after a confirmation (it can't be undone).
 
 ## Admin
 
 - Review pending cars (approve / reject with a reason), verify drivers.
 - See all rides (filterable) and all cars.
+- The team gets an email about every new report (without names or the reported text), because the app promises an answer within 24 hours.
 - Review reports: dismiss, remove the content, or ban the user. A ban closes the user's open rides with refunds.

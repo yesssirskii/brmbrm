@@ -148,7 +148,7 @@ public sealed class TestWorld : IAsyncDisposable
     private TestWorld() => Stripe = new StripeStub(Clock);
 
     /// <summary>What one request (or one worker run) gets: its own database context and services.</summary>
-    public sealed record Scope(AppDbContext Db, RideService Rides, PayoutService Payouts, AdminService Admin, AccountService Accounts, CarService Cars, AuthService Auth);
+    public sealed record Scope(AppDbContext Db, RideService Rides, PayoutService Payouts, AdminService Admin, AccountService Accounts, CarService Cars, AuthService Auth, UserService Users, ReportService Reports);
 
     public Scope New()
     {
@@ -170,7 +170,9 @@ public sealed class TestWorld : IAsyncDisposable
             new AdminService(db, cars, rideService, notifications, Clock),
             new AccountService(db, rideService, new PasswordHasher<User>(), new NoFiles(), Clock, NullLogger<AccountService>.Instance),
             cars,
-            new AuthService(db, new TokenService(jwt, Clock), new PasswordHasher<User>(), jwt, Emails, email, Clock, NullLogger<AuthService>.Instance));
+            new AuthService(db, new TokenService(jwt, Clock), new PasswordHasher<User>(), jwt, Emails, email, Clock, NullLogger<AuthService>.Instance),
+            new UserService(db, new NoFiles()),
+            new ReportService(db, alerts));
     }
 
     public static async Task<TestWorld> CreateAsync()
