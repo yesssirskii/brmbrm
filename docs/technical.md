@@ -146,7 +146,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 
 ### Background jobs
 
-`RideExpiryWorker` runs `RideService.ExpireStaleAsync` every minute: expires unpaid bookings and unanswered requests (releasing holds), sends driver reminders, cancels confirmed rides never started (full refund) and auto-completes started rides. It then runs `PayoutService` (due transfers and payout-setup reminders). `EmailDispatcher` sends queued emails.
+`RideExpiryWorker` runs `RideService.ExpireStaleAsync` every minute: expires unpaid bookings (after asking Stripe: a booking whose money is held becomes a request instead) and unanswered requests (releasing holds), sends driver reminders, cancels confirmed rides never started (full refund) and auto-completes started rides. It then runs `PayoutService` (due transfers and payout-setup reminders). `EmailDispatcher` sends queued emails.
 
 ### Tests and CI
 
@@ -230,7 +230,7 @@ Bundle id `net.joyridr-ios`, team `5H7T3AKKZY`. Entitlements: Apple Pay (`mercha
 
 Only the Local configuration has a Local Network usage description (for a phone reaching the API on the Mac over Wi-Fi), so Dev and Release builds never show that prompt. Release still points at Railway Dev until a production backend exists.
 
-`PrivacyInfo.xcprivacy` must match the App Store privacy labels: it declares the data the app collects (name, email, phone, precise location, photos, chat messages, other user content, user id, payment info, purchase history, and Stripe's product-interaction analytics, all linked to the user and none used for tracking) and the required-reason APIs it uses (UserDefaults, reason `CA92.1`, for the language setting and the place chosen in Explore). Update both when the app starts collecting something new.
+`PrivacyInfo.xcprivacy` must match the App Store privacy labels: it declares the data the app collects (name, email, phone, precise location, photos, chat messages, other user content, user id, payment info, purchase history, and Stripe's product-interaction analytics, all linked to the user and none used for tracking) and the required-reason APIs it uses (UserDefaults, reason `CA92.1`, for the language setting, the place chosen in Explore and the rides whose payment is being confirmed). Update both when the app starts collecting something new.
 
 ### Layout
 
@@ -249,7 +249,7 @@ A screen owns an `@Observable` model, the model calls a service, the service cal
 
 ### Localization
 
-Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` placeholders, one/few/other plurals) and are read with `t("section.key", [args])`. English is the fallback. Don't use String Catalogs.
+Strings live in `Localization/en.json` and `hr.json` (nested keys, `{{name}}` placeholders, one/few/other plurals) and are read with `t("section.key", [args])`. English is the fallback. Don't use String Catalogs. Stripe's payment sheet and iOS prompts don't use these files: `Localizer` passes the chosen language to iOS (`AppleLanguages`), which applies it the next time the app starts.
 
 ### Tests
 

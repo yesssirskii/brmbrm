@@ -87,6 +87,10 @@ public static class NotificationTexts
         new("Ride request expired", $"The driver didn't respond in time for the {Car(ride)} on {Start(to, ride)}. You haven't been charged."),
         new("Zahtjev je istekao", $"Vozač nije odgovorio na vrijeme ({Car(ride)}, {Start(to, ride)}). Ništa ti nije naplaćeno."));
 
+    public static NotificationText PaidTooLateForRider(User to, Ride ride) => Pick(to,
+        new("Ride request expired", $"Your payment for the {Car(ride)} on {Start(to, ride)} was confirmed too late to send the request. You haven't been charged."),
+        new("Zahtjev je istekao", $"Plaćanje je potvrđeno prekasno za slanje zahtjeva ({Car(ride)}, {Start(to, ride)}). Ništa ti nije naplaćeno."));
+
     public static NotificationText ExpiredForDriver(User to, Ride ride) => Pick(to,
         new("Ride request expired", $"You missed a ride request for the {Car(ride)} on {Start(to, ride)}."),
         new("Zahtjev je istekao", $"Zahtjev za vožnju je istekao bez odgovora ({Car(ride)}, {Start(to, ride)})."));

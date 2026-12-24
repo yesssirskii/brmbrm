@@ -51,6 +51,57 @@ public class MoneyFlowTests
         Assert.Equal(10000, w.Stripe.Intents[^1].Refunded);
     }
 
+    private static async Task<Guid> BookUnsyncedAsync(TestWorld w, string stripeStatus)
+    {
+        var ride = await w.New().Rides.CreateAsync(w.RiderId, new CreateRideRequest(w.CarId, w.Clock.Now.AddHours(48), 60,
+            MeetingPointType.AgreedLocation, 45.8, 15.9, "Somewhere 1", "note"), default);
+        w.Stripe.Intents[^1].Status = stripeStatus;
+        return ride.Id;
+    }
+
+    [DatabaseFact]
+    public async Task A_paid_booking_nobody_reported_is_sent_to_the_driver_instead_of_expiring()
+    {
+        await using var w = await TestWorld.CreateAsync();
+        var id = await BookUnsyncedAsync(w, "requires_capture");
+        w.Clock.Now = w.Clock.Now.AddMinutes(16);
+        await w.RunWorkerAsync();
+
+        var ride = await w.RideAsync(id);
+        Assert.Equal((RideStatus.Requested, PaymentStatus.Authorized), (ride.Status, ride.Payment!.Status));
+        Assert.Equal("requires_capture", w.Stripe.Intents[^1].Status);
+        await using var db = w.New().Db;
+        Assert.Equal(NotificationType.RideRequested, (await db.Notifications.SingleAsync(n => n.RideId == id && n.UserId == w.DriverId)).Type);
+    }
+
+    [DatabaseFact]
+    public async Task A_paid_booking_found_too_late_to_answer_is_released_and_the_rider_is_told()
+    {
+        await using var w = await TestWorld.CreateAsync();
+        var id = await BookUnsyncedAsync(w, "requires_capture");
+        w.Clock.Now = w.Clock.Now.AddHours(47.5);
+        await w.RunWorkerAsync();
+
+        var ride = await w.RideAsync(id);
+        Assert.Equal((RideStatus.Expired, PaymentStatus.Voided), (ride.Status, ride.Payment!.Status));
+        await using var db = w.New().Db;
+        Assert.Equal(w.RiderId, (await db.Notifications.SingleAsync(n => n.RideId == id)).UserId);
+    }
+
+    [DatabaseFact]
+    public async Task An_unpaid_booking_still_expires_quietly()
+    {
+        await using var w = await TestWorld.CreateAsync();
+        var id = await BookUnsyncedAsync(w, "requires_payment_method");
+        w.Clock.Now = w.Clock.Now.AddMinutes(16);
+        await w.RunWorkerAsync();
+
+        var ride = await w.RideAsync(id);
+        Assert.Equal((RideStatus.Expired, PaymentStatus.Voided), (ride.Status, ride.Payment!.Status));
+        await using var db = w.New().Db;
+        Assert.False(await db.Notifications.AnyAsync(n => n.RideId == id));
+    }
+
     [DatabaseFact]
     public async Task Rider_can_cancel_and_leave_after_a_capture_that_was_not_saved()
     {
