@@ -146,7 +146,7 @@ JSON is camelCase, enums are camelCase strings, dates are ISO 8601 (possibly wit
 
 ### Background jobs
 
-`RideExpiryWorker` runs `RideService.ExpireStaleAsync` every minute: expires unpaid bookings and unanswered requests (releasing holds), sends driver reminders, cancels confirmed rides never started (full refund) and auto-completes started rides. It then runs `PayoutService` (due transfers and payout-setup reminders). `EmailDispatcher` sends queued emails.
+`RideExpiryWorker` runs `RideService.ExpireStaleAsync` every minute: expires unpaid bookings (after asking Stripe: a booking whose money is held becomes a request instead) and unanswered requests (releasing holds), sends driver reminders, cancels confirmed rides never started (full refund) and auto-completes started rides. It then runs `PayoutService` (due transfers and payout-setup reminders). `EmailDispatcher` sends queued emails.
 
 ### Tests and CI
 

@@ -629,8 +629,8 @@ public class RideService(
 
     /// <summary>
     /// Called every minute by <see cref="RideExpiryWorker"/>: releases slots whose payment was never
-    /// finished, expires requests the driver didn't answer in time, and reminds drivers about requests
-    /// that are about to expire.
+    /// finished (or sends the request on if it turns out to be paid), expires requests the driver didn't
+    /// answer in time, and reminds drivers about requests that are about to expire.
     /// </summary>
     public async Task<int> ExpireStaleAsync(CancellationToken ct)
     {
@@ -656,9 +656,23 @@ public class RideService(
                     continue;
 
                 var wasRequested = ride.Status == RideStatus.Requested;
+                // Neither the app nor the webhook told us, but the rider may have paid: ask Stripe before giving up on it.
+                var wasPaid = !wasRequested && await IsPaymentHeldAsync(ride, ct);
+                if (wasPaid && ride.StartsAt.AddHours(-1) > now)
+                {
+                    MarkPaymentAuthorized(ride, ride.Driver, now);
+                    ride.Payment!.UpdatedAt = now;
+                    await db.SaveChangesAsync(CancellationToken.None);
+                    await transaction.CommitAsync(CancellationToken.None);
+                    await notifications.SendPushesAsync(ct);
+                    continue;
+                }
+
                 await ReleasePaymentAsync(ride, now);
                 ride.Status = RideStatus.Expired;
 
+                if (wasPaid)
+                    notifications.Add(ride.Rider, NotificationType.RideExpired, NotificationTexts.PaidTooLateForRider(ride.Rider, ride), ride.Id);
                 if (wasRequested)
                 {
                     notifications.Add(ride.Rider, NotificationType.RideExpired, NotificationTexts.ExpiredForRider(ride.Rider, ride), ride.Id);
@@ -835,6 +849,11 @@ public class RideService(
             return;
         payment.TransferDueAt = from.AddMinutes(_payouts.TransferDelayMinutes);
     }
+
+    /// <summary>Whether Stripe holds the money for a ride we still think is unpaid.</summary>
+    private async Task<bool> IsPaymentHeldAsync(Ride ride, CancellationToken ct) =>
+        ride.Payment is { Status: PaymentStatus.Pending, ProviderPaymentId: { } id }
+        && (await payments.GetStateAsync(id, ct)).State == ProviderPaymentState.Authorized;
 
     /// <summary>
     /// Releases the hold on the rider's card for a ride that never got confirmed. If the money turns out to be
